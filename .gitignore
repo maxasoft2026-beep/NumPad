@@ -1,0 +1,10 @@
+*.exe
+*.pfx
+*.p12
+*.pdb
+*.tmp
+*.log
+.env
+work/
+dl/
+leipzig/

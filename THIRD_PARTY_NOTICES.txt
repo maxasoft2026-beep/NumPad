@@ -1,0 +1,21 @@
+NumPad 2.4.0 - речници за предвиждане на текст (words_bg.gz, words_en.gz)
+
+1) FrequencyWords - Hermit Dave (https://github.com/hermitdave/FrequencyWords)
+   Списъци bg_50k и en_50k (2018, по субтитри от OpenSubtitles).
+   Лиценз на данните: CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/).
+
+2) Leipzig Corpora Collection - Universität Leipzig (https://wortschatz.uni-leipzig.de/en/download)
+   Корпуси bul_news_2022_1M (новини) и bul_wikipedia_2021_1M (Уикипедия), файловете *-words.txt.
+   Лиценз: CC BY (https://creativecommons.org/licenses/by/4.0/) - потвърдено на 05.12.2026 на
+   https://wortschatz.uni-leipzig.de/en/usage („The text corpora offered for download are made
+   available under the Creative Commons licence CC BY“).
+   D. Goldhahn, T. Eckart, U. Quasthoff: Building Large Monolingual Dictionaries at the Leipzig
+   Corpora Collection: From 100 to 200 Languages. LREC 2012.
+
+Промени:
+- Български (words_bg.gz, 40 000 думи): смесени честоти - субтитри 40%, новини 40%, Уикипедия 20%
+  (на милион думи от всеки източник); само думи от букви (2+ знака); махнати ругатните и съкращенията
+  (САЩ, ЕС); думите, писани с главна буква в над 97% от случаите (София, България), се пазят с главна.
+- Английски (words_en.gz, 30 000 думи): само FrequencyWords; добавени съкращенията (don't, I'm и др.).
+Понеже съдържат данни под CC BY-SA 4.0, променените списъци се разпространяват под CC BY-SA 4.0.
+Скриптът за изграждане: tools/mkdict_bg2.py (в архива).
