@@ -29,13 +29,13 @@ using Microsoft.Win32;
 [assembly: AssemblyCompany("Maxa Soft")]
 [assembly: AssemblyProduct("NumPad")]
 [assembly: AssemblyCopyright("© 2026 Maxa Soft")]
-[assembly: AssemblyVersion("2.4.0.0")]
-[assembly: AssemblyFileVersion("2.4.0.0")]
-[assembly: AssemblyInformationalVersion("2.4.0")]
+[assembly: AssemblyVersion("2.4.1.0")]
+[assembly: AssemblyFileVersion("2.4.1.0")]
+[assembly: AssemblyInformationalVersion("2.4.1")]
 
 static class App
 {
-    public const string Version = "2.4.0";
+    public const string Version = "2.4.1";
     public const int CustomCount = 8;      // бутони по избор
     public const int CustomLabelMax = 15;   // знаци в надписа им
 
@@ -99,6 +99,28 @@ static class App
         }
         catch { }
         return SystemIcons.Application;
+    }
+
+    // картинка на иконата в нужния размер: кадрите в NumPad.ico са PNG, а Icon.ToBitmap() ги чете грешно
+    public static Image LoadIconImage(int px)
+    {
+        try
+        {
+            byte[] b;
+            using (Stream s = Assembly.GetExecutingAssembly().GetManifestResourceStream("NumPad.ico"))
+            using (MemoryStream ms = new MemoryStream()) { s.CopyTo(ms); b = ms.ToArray(); }
+            int n = BitConverter.ToUInt16(b, 4), best = -1, bestW = 0;
+            for (int i = 0; i < n; i++)
+            {
+                int w = b[6 + 16 * i] == 0 ? 256 : b[6 + 16 * i];
+                bool better = best < 0 || (bestW < px ? w > bestW : (w >= px && w < bestW));
+                if (better) { best = i; bestW = w; }
+            }
+            int len = (int)BitConverter.ToUInt32(b, 6 + 16 * best + 8);
+            int off = (int)BitConverter.ToUInt32(b, 6 + 16 * best + 12);
+            return new Bitmap(new MemoryStream(b, off, len));
+        }
+        catch { return LoadIcon(new Size(32, 32)).ToBitmap(); }
     }
 
     public static void OpenUrl(string url)
@@ -475,8 +497,6 @@ static class Installer
     {
         string self = Application.ExecutablePath;
         string target = App.InstalledExe;
-        // ново инсталиране (не обновяване) -> "Стартирай с Windows" е включено по подразбиране
-        bool fresh = !File.Exists(target) && !File.Exists(App.OldInstalledExe);
         try
         {
             Directory.CreateDirectory(App.InstallDir);
@@ -524,10 +544,10 @@ static class Installer
             }
 
             // ако "Стартирай с Windows" е било включено - насочи го към инсталираното копие
-            // при ново инсталиране - включи го (по подразбиране)
+            // (по подразбиране е изключено - от 2.4.1; включва се от таблото или от Настройки)
             using (RegistryKey k = Registry.CurrentUser.CreateSubKey(App.RunKey))
             {
-                if (k != null && (fresh || k.GetValue(App.RunValue) != null))
+                if (k != null && k.GetValue(App.RunValue) != null)
                     k.SetValue(App.RunValue, "\"" + target + "\" --tray");
             }
 
@@ -1200,6 +1220,31 @@ static class Predictor
                     if (d.Rank.TryGetValue(w, out rank)) score[w] = Score(d, w, rank, next);
                     else if (kv.Value >= NewWordMin) score[w] = Score(d, w, -1, next);
                 }
+                // поправка на правописа: написаното не е дума и няма как да се допълни -> най-близките думи
+                int uc0; d.User.TryGetValue(p, out uc0);
+                if (p.Length >= 3 && !Usable(d, p, uc0))
+                {
+                    // ако има допълвания ("къщ" -> "къщата"), поправката заема само последното място
+                    bool hasCompletions = score.Count > 0;
+                    double low = 0;
+                    foreach (double v in score.Values) low = Math.Min(low, v);
+                    List<KeyValuePair<string, int>> fix = hasCompletions && p.Length < 4   // "здр" е просто начало на дума
+                        ? new List<KeyValuePair<string, int>>() : Corrections(d, p, hasCompletions ? 1 : n);
+                    if (hasCompletions && fix.Count > 0)
+                    {
+                        // най-слабите допълвания отстъпват място
+                        List<KeyValuePair<string, double>> comp = new List<KeyValuePair<string, double>>(score);
+                        comp.Sort(delegate (KeyValuePair<string, double> a, KeyValuePair<string, double> b) { return b.Value.CompareTo(a.Value); });
+                        for (int i = n - 1; i < comp.Count; i++) score.Remove(comp[i].Key);
+                    }
+                    for (int i = 0; i < fix.Count; i++)
+                    {
+                        if (score.ContainsKey(fix[i].Key)) continue;
+                        int rank; if (!d.Rank.TryGetValue(fix[i].Key, out rank)) rank = -1;
+                        score[fix[i].Key] = hasCompletions ? low - 1
+                                          : Score(d, fix[i].Key, rank, next) * (fix[i].Value <= 1 ? 1 : 0.05);
+                    }
+                }
             }
             List<KeyValuePair<string, double>> all = new List<KeyValuePair<string, double>>(score);
             all.Sort(delegate (KeyValuePair<string, double> a, KeyValuePair<string, double> b)
@@ -1214,6 +1259,57 @@ static class Predictor
             }
         }
         return res;
+    }
+
+    // най-близките думи от речника (и научените) до сгрешена дума: разлика 1 буква (2 при дълги думи)
+    // - разменени, липсващи, излишни или сгрешени букви; по-близките и по-честите са първи
+    static List<KeyValuePair<string, int>> Corrections(Dict d, string p, int n)
+    {
+        int max = p.Length >= 7 ? 2 : 1;
+        List<KeyValuePair<string, double>> found = new List<KeyValuePair<string, double>>();
+        for (int i = 0; i < d.Words.Length; i++)
+        {
+            string w = d.Words[i];
+            if (Math.Abs(w.Length - p.Length) > max) continue;
+            int dist = Distance(p, w, max);
+            if (dist <= max) found.Add(new KeyValuePair<string, double>(w, dist * 1000000.0 + i - 100 * UserCount(d, w)));
+        }
+        foreach (KeyValuePair<string, int> kv in d.User)
+        {
+            if (kv.Value < NewWordMin || d.Rank.ContainsKey(kv.Key) || Math.Abs(kv.Key.Length - p.Length) > max) continue;
+            int dist = Distance(p, kv.Key, max);
+            if (dist > 0 && dist <= max) found.Add(new KeyValuePair<string, double>(kv.Key, dist * 1000000.0 + d.Words.Length - Math.Min(kv.Value, 1000)));
+        }
+        found.Sort(delegate (KeyValuePair<string, double> a, KeyValuePair<string, double> b) { return a.Value.CompareTo(b.Value); });
+        List<KeyValuePair<string, int>> res = new List<KeyValuePair<string, int>>();
+        for (int i = 0; i < found.Count && res.Count < n; i++)
+            res.Add(new KeyValuePair<string, int>(found[i].Key, (int)(found[i].Value / 1000000.0 + 0.5)));
+        return res;
+    }
+
+    static int UserCount(Dict d, string w) { int c; return d.User.TryGetValue(w, out c) ? Math.Min(c, 20) : 0; }
+
+    // разстояние на Дамерау-Левенщайн (с размяна на две съседни букви); спира рано над max
+    internal static int Distance(string a, string b, int max)
+    {
+        int n = a.Length, m = b.Length;
+        int[,] t = new int[n + 1, m + 1];
+        for (int i = 0; i <= n; i++) t[i, 0] = i;
+        for (int j = 0; j <= m; j++) t[0, j] = j;
+        for (int i = 1; i <= n; i++)
+        {
+            int rowMin = int.MaxValue;
+            for (int j = 1; j <= m; j++)
+            {
+                int cost = a[i - 1] == b[j - 1] ? 0 : 1;
+                int v = Math.Min(Math.Min(t[i - 1, j] + 1, t[i, j - 1] + 1), t[i - 1, j - 1] + cost);
+                if (i > 1 && j > 1 && a[i - 1] == b[j - 2] && a[i - 2] == b[j - 1]) v = Math.Min(v, t[i - 2, j - 2] + 1);
+                t[i, j] = v;
+                if (v < rowMin) rowMin = v;
+            }
+            if (rowMin > max) return max + 1;
+        }
+        return t[n, m];
     }
 
     static double Score(Dict d, string w, int rank, Dictionary<string, int> next)
@@ -2128,9 +2224,18 @@ class NumPadForm : Form
             settingsForm = new SettingsForm(this, dpiScale);
             settingsForm.FormClosed += delegate { settingsForm = null; };
             settingsForm.Show();
+            CenterOnMyScreen(settingsForm);
             settingsForm.Activate();
         }
         finally { LeaveDpi(old); }
+    }
+
+    // прозорецът се отваря в средата на екрана, на който е клавиатурата, и винаги се вижда целият
+    void CenterOnMyScreen(Form f)
+    {
+        Rectangle wa = (Visible ? Screen.FromControl(this) : Screen.PrimaryScreen).WorkingArea;
+        int w = Math.Min(f.Width, wa.Width), h = Math.Min(f.Height, wa.Height);
+        f.Bounds = new Rectangle(wa.Left + (wa.Width - w) / 2, wa.Top + (wa.Height - h) / 2, w, h);
     }
 
     public void OpenCustom()
@@ -2146,6 +2251,7 @@ class NumPadForm : Form
             customForm = new CustomForm(this, dpiScale);
             customForm.FormClosed += delegate { customForm = null; };
             customForm.Show();
+            CenterOnMyScreen(customForm);
             customForm.Activate();
         }
         finally { LeaveDpi(old); }
@@ -2567,8 +2673,18 @@ class NumPadForm : Form
     {
         if (panel != null && !panel.IsDisposed) { panel.Close(); return; }
 
-        const int W = 240;
-        const int M = 10;
+        // таблото се рисува в реални пиксели като настройките: всички размери и шрифтове се мащабират по DPI
+        IntPtr oldCtx = EnterDpi(DPI_AWARENESS_CONTEXT_SYSTEM_AWARE);
+        try { BuildPanel(); }
+        finally { LeaveDpi(oldCtx); }
+    }
+
+    void BuildPanel()
+    {
+        float S = dpiScale > 0 ? dpiScale : 1f;
+        Func<int, int> P = delegate (int v) { return (int)Math.Round(v * S); };
+        int W = P(250);
+        int M = P(10);
         Color bg = Color.FromArgb(32, 32, 32);
         Color card = Color.FromArgb(55, 55, 55);
         Color heart = Color.FromArgb(76, 175, 80);
@@ -2579,9 +2695,10 @@ class NumPadForm : Form
         p.ShowInTaskbar = false;
         p.TopMost = true;
         p.StartPosition = FormStartPosition.Manual;
+        p.AutoScaleMode = AutoScaleMode.None;
         p.BackColor = bg;
         p.ForeColor = Color.White;
-        p.Font = new Font("Segoe UI", 9f);
+        p.Font = App.UiFont(9f, S);
         p.Paint += delegate (object s, PaintEventArgs e)
         {
             using (Pen pen = new Pen(Color.FromArgb(80, 80, 80)))
@@ -2591,106 +2708,138 @@ class NumPadForm : Form
         int y = M;
 
         PictureBox logo = new PictureBox();
-        logo.Image = App.LoadIcon(new Size(32, 32)).ToBitmap();
+        logo.Image = App.LoadIconImage(P(24));
         logo.SizeMode = PictureBoxSizeMode.Zoom;
-        logo.Bounds = new Rectangle(M, y, 24, 24);
+        logo.Bounds = new Rectangle(M, y, P(24), P(24));
         p.Controls.Add(logo);
 
         Label title = new Label();
         title.Text = "NumPad";
-        title.Font = new Font("Segoe UI", 11f, FontStyle.Bold);
+        title.Font = App.UiFont(11f, S, FontStyle.Bold);
         title.AutoSize = true;
-        title.Location = new Point(M + 30, y + 1);
+        title.Location = new Point(M + P(30), y + P(1));
         p.Controls.Add(title);
 
         Label ver = new Label();
         ver.Text = "v" + App.Version;
         ver.ForeColor = gray;
+        ver.Font = App.UiFont(9f, S);
         ver.AutoSize = true;
-        ver.Location = new Point(M + 100, y + 5);
+        ver.Location = new Point(M + P(100), y + P(5));
         p.Controls.Add(ver);
-        y += 32;
+
+        Button close = PanelButton("✕", bg);
+        close.Font = App.UiFont(9f, S);
+        close.Bounds = new Rectangle(W - M - P(24), y, P(24), P(24));
+        close.Click += delegate { p.Close(); };
+        p.Controls.Add(close);
+        y += P(32);
 
         Button toggle = PanelButton(Visible ? L.T("hide") : L.T("show"),
                                     Color.FromArgb(0, 102, 204));
-        toggle.Bounds = new Rectangle(M, y, W - 2 * M, 28);
+        toggle.Font = App.UiFont(9f, S);
+        toggle.Bounds = new Rectangle(M, y, W - 2 * M, P(28));
         toggle.Click += delegate { p.Close(); OnKeypad(ToggleKeypad); };
         p.Controls.Add(toggle);
-        y += 34;
+        y += P(34);
 
         CheckBox auto = new CheckBox();
         auto.Text = L.T("autostart");
+        auto.Font = App.UiFont(9f, S);
         auto.Checked = App.IsAutoStart();
         auto.AutoSize = true;
         auto.Location = new Point(M, y);
         auto.CheckedChanged += delegate { App.SetAutoStart(auto.Checked); };
         p.Controls.Add(auto);
-        y += 24;
+        y += P(26);
 
-        y = Separator(p, y, W, M);
+        y = Separator(p, y, W, M, S);
 
         Label dTitle = new Label();
         dTitle.Text = "❤  " + L.T("support");
         dTitle.ForeColor = heart;
-        dTitle.Font = new Font("Segoe UI", 9.5f, FontStyle.Bold);
+        dTitle.Font = App.UiFont(9.5f, S, FontStyle.Bold);
         dTitle.AutoSize = true;
         dTitle.Location = new Point(M, y);
         p.Controls.Add(dTitle);
-        y += 22;
+        y += P(22);
 
         Label dText = new Label();
         dText.Text = L.T("freeText");
         dText.ForeColor = gray;
+        dText.Font = App.UiFont(9f, S);
         dText.AutoSize = false;
-        dText.Bounds = new Rectangle(M, y, W - 2 * M, 18);
+        dText.Bounds = new Rectangle(M, y, W - 2 * M, P(20));
         p.Controls.Add(dText);
-        y += 22;
+        y += P(22);
 
         int n = App.DonateAmounts.Length;
-        int gap = 4;
+        int gap = P(4);
         int bw = (W - 2 * M - (n - 1) * gap) / n;
         for (int i = 0; i < n; i++)
         {
             int amount = App.DonateAmounts[i];
             Button b = PanelButton(amount + " €", card);
-            b.Font = new Font("Segoe UI", 9.5f, FontStyle.Bold);
-            b.Bounds = new Rectangle(M + i * (bw + gap), y, bw, 28);
+            b.Font = App.UiFont(9.5f, S, FontStyle.Bold);
+            b.Bounds = new Rectangle(M + i * (bw + gap), y, bw, P(28));
             b.Click += delegate { p.Close(); App.OpenUrl(App.DonateLink(amount)); };
             p.Controls.Add(b);
         }
-        y += 34;
+        y += P(34);
 
         LinkLabel otherLink = new LinkLabel();
         otherLink.Text = L.T("otherLink");
+        otherLink.Font = App.UiFont(9f, S);
         otherLink.LinkColor = Color.FromArgb(110, 170, 255);
         otherLink.ActiveLinkColor = Color.White;
         otherLink.AutoSize = true;
         otherLink.Location = new Point(M, y);
         otherLink.LinkClicked += delegate { p.Close(); App.OpenUrl(App.DonateUrl); };
         p.Controls.Add(otherLink);
-        y += 22;
+        y += P(22);
 
-        y = Separator(p, y, W, M);
+        y = Separator(p, y, W, M, S);
 
         Button exit = PanelButton(L.T("exitApp"), Color.FromArgb(64, 64, 64));
-        exit.Bounds = new Rectangle(M, y, W - 2 * M, 26);
+        exit.Font = App.UiFont(9f, S);
+        exit.Bounds = new Rectangle(M, y, W - 2 * M, P(26));
         exit.Click += delegate { p.Close(); ExitApp(); };
         p.Controls.Add(exit);
-        y += 26 + M;
+        y += P(26) + M;
+
+        // по-широк, ако някой надпис не се събира (напр. на друг език)
+        foreach (Control c in p.Controls)
+            if (c.AutoSize && c.Right + M > W) W = c.Right + M;
+        close.Left = W - M - close.Width;
 
         p.ClientSize = new Size(W, y);
 
         // позиция: до курсора (т.е. до иконата в трея), но вътре в екрана
-        Point c = Cursor.Position;
-        Rectangle wa = Screen.FromPoint(c).WorkingArea;
-        int x = Math.Max(wa.Left + 8, Math.Min(c.X - W / 2, wa.Right - W - 8));
-        int top = c.Y - y - 12;
-        if (top < wa.Top + 8) top = c.Y + 12;
-        top = Math.Max(wa.Top + 8, Math.Min(top, wa.Bottom - y - 8));
+        Point cur = Cursor.Position;
+        Rectangle wa = Screen.FromPoint(cur).WorkingArea;
+        int x = Math.Max(wa.Left + P(8), Math.Min(cur.X - W / 2, wa.Right - W - P(8)));
+        int top = cur.Y - y - P(12);
+        if (top < wa.Top + P(8)) top = cur.Y + P(12);
+        top = Math.Max(wa.Top + P(8), Math.Min(top, wa.Bottom - y - P(8)));
         p.Location = new Point(x, top);
 
+        // затваряне: щракване извън таблото, Esc, ✕ или загуба на фокуса
+        System.Windows.Forms.Timer outside = new System.Windows.Forms.Timer();
+        outside.Interval = 100;
+        DateTime opened = DateTime.Now;
+        outside.Tick += delegate
+        {
+            if (p.IsDisposed) { outside.Stop(); return; }
+            if ((DateTime.Now - opened).TotalMilliseconds < 400) return;
+            if (Control.MouseButtons == MouseButtons.None) return;
+            IntPtr o2 = EnterDpi(DPI_AWARENESS_CONTEXT_SYSTEM_AWARE);
+            bool inside;
+            try { inside = p.Bounds.Contains(Cursor.Position); }
+            finally { LeaveDpi(o2); }
+            if (!inside) p.Close();
+        };
         p.Deactivate += delegate { p.Close(); };
-        p.FormClosed += delegate { panelClosedAt = DateTime.Now; panel = null; };
+        p.FormClosed += delegate { outside.Stop(); outside.Dispose(); panelClosedAt = DateTime.Now; panel = null; };
         p.KeyPreview = true;
         p.KeyDown += delegate (object s, KeyEventArgs e) { if (e.KeyCode == Keys.Escape) p.Close(); };
 
@@ -2698,6 +2847,7 @@ class NumPadForm : Form
         p.Show();
         p.Activate();
         SetForegroundWindow(p.Handle);
+        outside.Start();
     }
 
     static Button PanelButton(string text, Color back)
@@ -2712,13 +2862,13 @@ class NumPadForm : Form
         return b;
     }
 
-    static int Separator(Form p, int y, int w, int m)
+    static int Separator(Form p, int y, int w, int m, float s)
     {
         Label line = new Label();
         line.BackColor = Color.FromArgb(70, 70, 70);
-        line.Bounds = new Rectangle(m, y + 4, w - 2 * m, 1);
+        line.Bounds = new Rectangle(m, y + (int)Math.Round(4 * s), w - 2 * m, Math.Max(1, (int)Math.Round(s)));
         p.Controls.Add(line);
-        return y + 14;
+        return y + (int)Math.Round(14 * s);
     }
 
     void ToggleKeypad()
