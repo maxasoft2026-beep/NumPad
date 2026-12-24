@@ -29,13 +29,13 @@ using Microsoft.Win32;
 [assembly: AssemblyCompany("Maxa Soft")]
 [assembly: AssemblyProduct("NumPad")]
 [assembly: AssemblyCopyright("© 2026 Maxa Soft")]
-[assembly: AssemblyVersion("2.4.1.0")]
-[assembly: AssemblyFileVersion("2.4.1.0")]
-[assembly: AssemblyInformationalVersion("2.4.1")]
+[assembly: AssemblyVersion("2.4.2.0")]
+[assembly: AssemblyFileVersion("2.4.2.0")]
+[assembly: AssemblyInformationalVersion("2.4.2")]
 
 static class App
 {
-    public const string Version = "2.4.1";
+    public const string Version = "2.4.2";
     public const int CustomCount = 8;      // бутони по избор
     public const int CustomLabelMax = 15;   // знаци в надписа им
 
@@ -3737,6 +3737,8 @@ static class Program
             else if (a.StartsWith("--layout=", StringComparison.OrdinalIgnoreCase)) layout = a.Substring(9);
             else if (a.Equals("--settings", StringComparison.OrdinalIgnoreCase)) openSettings = true;
         }
+        // 2.4.2: при всяко стартиране се отваря Стандартната клавиатура (без --layout= в прекия път)
+        if (layout == null) layout = "qwerty";
 
         if (uninstall) { Installer.Uninstall(); return; }
 
