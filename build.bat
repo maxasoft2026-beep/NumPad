@@ -1,19 +1,21 @@
 @echo off
 setlocal
-rem Builds the single-file NumPad-Setup.exe and signs it with your own certificate
+rem 1) NumPad.exe (keyboard, uiAccess - Windows starts it only when signed and installed in Program Files)
+rem 2) NumPad-Setup.exe (installer and quiet updater) with the signed NumPad.exe inside
+rem Usage: build.bat [nosign]
+cd /d "%~dp0"
 set "CSC=%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
 if not exist "%CSC%" set "CSC=%WINDIR%\Microsoft.NET\Framework\v4.0.30319\csc.exe"
-set "OUT=%~dp0NumPad-Setup.exe"
-if exist "%OUT%" del /q "%OUT%"
-"%CSC%" /nologo /target:winexe /optimize+ /codepage:65001 /win32icon:"%~dp0NumPad.ico" /win32manifest:"%~dp0NumPad.manifest" /resource:"%~dp0NumPad.ico",NumPad.ico /resource:"%~dp0words_bg.gz",words_bg.gz /resource:"%~dp0words_en.gz",words_en.gz /out:"%OUT%" /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Web.Extensions.dll "%~dp0NumPad.cs"
-if not exist "%OUT%" (
-  echo.
-  echo [X] Compile error - NumPad-Setup.exe was not created.
-  pause
-  exit /b 1
-)
-echo [OK] NumPad-Setup.exe compiled.
-powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0sign.ps1" -Path "%OUT%"
-echo.
-echo Ready: %OUT%
-pause
+set "OPT=/nologo /target:winexe /optimize+ /codepage:65001 /win32icon:NumPad.ico /resource:NumPad.ico,NumPad.ico /resource:words_bg.gz,words_bg.gz /resource:words_en.gz,words_en.gz /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Web.Extensions.dll /r:System.Core.dll /r:Microsoft.CSharp.dll"
+if not exist build mkdir build
+if exist build\NumPad.exe del /q build\NumPad.exe
+if exist NumPad-Setup.exe del /q NumPad-Setup.exe
+"%CSC%" %OPT% /win32manifest:NumPad.app.manifest /out:build\NumPad.exe NumPad.cs Update.cs
+if errorlevel 1 exit /b 1
+if /i not "%~1"=="nosign" powershell -NoProfile -ExecutionPolicy Bypass -File sign.ps1 -Path "%~dp0build\NumPad.exe"
+if errorlevel 1 exit /b 1
+"%CSC%" %OPT% /win32manifest:NumPad.manifest /resource:build\NumPad.exe,NumPad.app.exe /out:NumPad-Setup.exe NumPad.cs Update.cs
+if errorlevel 1 exit /b 1
+if /i not "%~1"=="nosign" powershell -NoProfile -ExecutionPolicy Bypass -File sign.ps1 -Path "%~dp0NumPad-Setup.exe"
+if errorlevel 1 exit /b 1
+echo [OK] %~dp0NumPad-Setup.exe

@@ -15,7 +15,15 @@ Features:
 - Numeric keypad and standard keyboard (BG/EN), resizable (50–200 %).
 - Text prediction (3 suggestions, BG/EN), learns the words you type – never in password fields.
 - Custom buttons (text, keys, shortcuts), save/load to a file.
-- Optional "Start with Windows"; single-file installer, no admin rights needed.
+- Starts with Windows, hidden next to the clock (can be turned off); left-click the icon to show or hide it.
+- Types into programs that run as administrator. The ⇄ button sends real key presses, meant for remote desktop.
+- Quiet automatic updates (see below); single-file installer – Windows asks for permission once.
+
+### Automatic updates
+Once a day the system task "MaxaSoft NumPad Update" reads https://maxasoft.app/versions.json. The request
+carries only the program name and version. A new version is downloaded from Releases, checked (size, SHA-256,
+digital signature) and installed while the keyboard is hidden. If it does not start, the previous version
+comes back.
 
 ### Download
 Ready installers are in [Releases](../../releases).
@@ -27,9 +35,10 @@ Requirements: Windows with .NET Framework 4.x (built in to Windows 10/11).
 build.bat
 ```
 
-`build.bat` compiles `NumPad.cs` with the `csc.exe` of .NET Framework and embeds the icon and the word
-lists. It then calls `sign.ps1`, which signs the exe with the author's certificate; without that
-certificate the signing step fails, but the unsigned `NumPad-Setup.exe` works the same.
+`build.bat` compiles `NumPad.cs` and `Update.cs` with the `csc.exe` of .NET Framework, embeds the icon and
+the word lists, and signs the files with the author's certificate (`sign.ps1`). Without that certificate use
+`build.bat nosign`. Windows starts the installed keyboard (uiAccess) only when it is signed; an unsigned
+build can be used without installing (choose "No" when it asks).
 
 ### Licenses
 - Source code: MIT – see [LICENSE](LICENSE).
@@ -47,16 +56,23 @@ NumPad е безплатна виртуална клавиатура за Window
 - Цифров блок и стандартна клавиатура (БГ/EN), с промяна на размера (50–200 %).
 - Предвиждане на текст (3 предложения, БГ/EN), учи думите, които пишете – никога в полета за парола.
 - Бутони по избор (текст, клавиши, комбинации), запис и зареждане от файл.
-- „Стартирай с Windows“ по избор; инсталатор от един файл, без администраторски права.
+- Стартира с Windows, скрита до часовника (може да се изключи); ляв клик върху иконата я показва и скрива.
+- Пише и в програми, пуснати като администратор. Бутонът ⇄ праща истински клавиши и е предназначен за отдалечен достъп.
+- Тихо автоматично обновяване (виж по-долу); инсталатор от един файл – Windows пита за разрешение веднъж.
+
+### Автоматично обновяване
+Веднъж на ден системната задача „MaxaSoft NumPad Update“ чете https://maxasoft.app/versions.json. В заявката
+има само името и версията на програмата. Новата версия се сваля от Releases, проверява се (размер, SHA-256,
+цифров подпис) и се инсталира, докато клавиатурата е скрита. Ако не тръгне, се връща предишната.
 
 ### Сваляне
 Готовите инсталатори са в [Releases](../../releases).
 
 ### Сглобяване от кода
 Нужни са Windows и .NET Framework 4.x (вграден в Windows 10/11). Пуснете `build.bat`.
-Скриптът компилира `NumPad.cs` и вгражда иконата и речниците, после подписва exe файла със
-сертификата на автора (`sign.ps1`). Без този сертификат подписването не минава, но неподписаният
-`NumPad-Setup.exe` работи по същия начин.
+Скриптът компилира `NumPad.cs` и `Update.cs`, вгражда иконата и речниците и подписва файловете със
+сертификата на автора (`sign.ps1`). Без този сертификат ползвайте `build.bat nosign`. Windows пуска
+инсталираната клавиатура (uiAccess) само ако е подписана; неподписаната работи без инсталиране (изберете „Не“).
 
 ### Лицензи
 - Изходен код: MIT – виж [LICENSE](LICENSE).
