@@ -9,11 +9,17 @@
 ## English
 
 NumPad is a free, open-source on-screen keyboard for Windows: a numeric keypad and a standard
-QWERTY keyboard (Bulgarian / English) that types into any program without taking the focus.
+keyboard in 30 languages that types into any program without taking the focus.
 
 Features:
-- Numeric keypad and standard keyboard (BG/EN), resizable (50–200 %).
-- Text prediction (3 suggestions, BG/EN), learns the words you type – never in password fields.
+- Numeric keypad and standard keyboard with Home, End, Page Up, Page Down and AltGr, resizable (50–200 %).
+- 30 languages: Albanian, Bosnian, Bulgarian, Croatian, Czech, Danish, Dutch, English, Estonian, Finnish, French,
+  German, Greek, Hungarian, Icelandic, Italian, Latvian, Lithuanian, Macedonian, Norwegian, Polish, Portuguese
+  (also Brazilian), Romanian, Russian, Serbian (Cyrillic and Latin), Slovak, Slovenian, Spanish, Swedish, Turkish.
+  Tick yours in Settings; right-click the language key to pick one. Accent keys combine with the next letter.
+- Colours: dark, light, blue, high contrast, or the same as Windows. Sharp on 4K and on screens with different scaling.
+- Can show itself when you click a text field (off by default).
+- Text prediction (3 suggestions) in every language; swear words only if you turn them on. It learns the words you type – never in password fields.
 - Custom buttons (text, keys, shortcuts), save/load to a file.
 - Starts with Windows, hidden next to the clock (can be turned off); left-click the icon to show or hide it.
 - Types into programs that run as administrator. The ⇄ button sends real key presses, meant for remote desktop.
@@ -35,14 +41,14 @@ Requirements: Windows with .NET Framework 4.x (built in to Windows 10/11).
 build.bat
 ```
 
-`build.bat` compiles `NumPad.cs` and `Update.cs` with the `csc.exe` of .NET Framework, embeds the icon and
+`build.bat` compiles `NumPad.cs`, `Languages.cs` and `Update.cs` with the `csc.exe` of .NET Framework, embeds the icon and
 the word lists, and signs the files with the author's certificate (`sign.ps1`). Without that certificate use
 `build.bat nosign`. Windows starts the installed keyboard (uiAccess) only when it is signed; an unsigned
 build can be used without installing (choose "No" when it asks).
 
 ### Licenses
 - Source code: MIT – see [LICENSE](LICENSE).
-- Word lists `words_bg.gz`, `words_en.gz`: CC BY-SA 4.0, built from FrequencyWords (CC BY-SA 4.0) and the
+- Word lists in `words/`: CC BY-SA 4.0, built from FrequencyWords (CC BY-SA 4.0); Bulgarian also from the
   Leipzig Corpora Collection (CC BY) – see [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt).
 
 ---
@@ -50,11 +56,15 @@ build can be used without installing (choose "No" when it asks).
 ## Български
 
 NumPad е безплатна виртуална клавиатура за Windows с отворен код: цифров блок и стандартна
-клавиатура (БГ/EN), която пише във всяка програма, без да ѝ взима фокуса.
+клавиатура на 30 езика, която пише във всяка програма, без да ѝ взима фокуса.
 
 Възможности:
-- Цифров блок и стандартна клавиатура (БГ/EN), с промяна на размера (50–200 %).
-- Предвиждане на текст (3 предложения, БГ/EN), учи думите, които пишете – никога в полета за парола.
+- Цифров блок и стандартна клавиатура с Home, End, Page Up, Page Down и AltGr, с промяна на размера (50–200 %).
+- 30 езика (списъкът е в английската част): отметнете своите в Настройки; десен бутон върху клавиша за език показва
+  избраните. Ударенията се съчетават със следващата буква.
+- Цветове: тъмни, светли, сини, висок контраст или като Windows. Ясна на 4K и на екрани с различен мащаб.
+- Може да се показва сама при щракване в поле за писане (изключено в началото).
+- Предвиждане на текст (3 предложения) на всеки език; ругатни – само ако ги включите. Учи думите, които пишете – никога в полета за парола.
 - Бутони по избор (текст, клавиши, комбинации), запис и зареждане от файл.
 - Стартира с Windows, скрита до часовника (може да се изключи); ляв клик върху иконата я показва и скрива.
 - Пише и в програми, пуснати като администратор. Бутонът ⇄ праща истински клавиши и е предназначен за отдалечен достъп.
@@ -70,13 +80,13 @@ NumPad е безплатна виртуална клавиатура за Window
 
 ### Сглобяване от кода
 Нужни са Windows и .NET Framework 4.x (вграден в Windows 10/11). Пуснете `build.bat`.
-Скриптът компилира `NumPad.cs` и `Update.cs`, вгражда иконата и речниците и подписва файловете със
+Скриптът компилира `NumPad.cs`, `Languages.cs` и `Update.cs`, вгражда иконата и речниците и подписва файловете със
 сертификата на автора (`sign.ps1`). Без този сертификат ползвайте `build.bat nosign`. Windows пуска
 инсталираната клавиатура (uiAccess) само ако е подписана; неподписаната работи без инсталиране (изберете „Не“).
 
 ### Лицензи
 - Изходен код: MIT – виж [LICENSE](LICENSE).
-- Речници `words_bg.gz`, `words_en.gz`: CC BY-SA 4.0 (FrequencyWords, CC BY-SA 4.0, и Leipzig Corpora
+- Речници в `words/`: CC BY-SA 4.0 (FrequencyWords, CC BY-SA 4.0; за български и Leipzig Corpora
   Collection, CC BY) – виж [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt).
 
 Автор: Огнян Здравков (Maxa Soft) – https://maxasoft.app

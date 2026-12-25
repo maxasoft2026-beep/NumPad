@@ -10,10 +10,10 @@ $bf = [Reflection.BindingFlags]'Static,Public,NonPublic'
 function M($t, $m) { $asm.GetType($t).GetMethod($m, $bf) }
 function Check($name, $ok) { "{0}  {1}" -f $(if ($ok) { 'OK  ' } else { 'FAIL' }), $name }
 
-$j = '{"apps":{"NumPad":{"version":"2.6.0","url":"https://x/y.exe","sha256":"AB","size":5}}}'
+$j = '{"apps":{"NumPad":{"version":"9.9.9","url":"https://x/y.exe","sha256":"AB","size":5}}}'
 $p = M 'Updater' 'Parse'
-Check 'newer version is found' ($p.Invoke($null, @($j, '2.5.0')).Version -eq '2.6.0')
-Check 'same version is ignored' ($null -eq $p.Invoke($null, @($j, '2.6.0')))
+Check 'newer version is found' ($p.Invoke($null, @($j, '2.5.0')).Version -eq '9.9.9')
+Check 'same version is ignored' ($null -eq $p.Invoke($null, @($j, '9.9.9')))
 Check 'http address is refused' ($null -eq $p.Invoke($null, @($j.Replace('https', 'http'), '2.5.0')))
 Check 'missing NumPad entry is fine' ($null -eq $p.Invoke($null, @('{"apps":{}}', '2.5.0')))
 Check 'live versions.json reads, nothing newer' ($null -eq (M 'Updater' 'Look').Invoke($null, @()))
@@ -41,7 +41,7 @@ foreach ($l in 'En', 'Bg') {
     $chars = if ($l -eq 'En') { 'aZ1!.' } else { [string][char]0x0430 + [char]0x042F + [char]0x0449 + '1' }
     $miss = @()
     foreach ($c in $chars.ToCharArray()) {
-        $args2 = [object[]]@($c, $hkl, [uint16]0, $false)
+        $args2 = [object[]]@($c, $hkl, [uint16]0, $false, $false)
         if (-not (M 'KeyLayouts' 'ScanFor').Invoke($null, $args2)) { $miss += $c }
     }
     Check "real keys: $l letters have a physical key" ($miss.Count -eq 0)

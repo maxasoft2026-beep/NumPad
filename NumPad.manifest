@@ -3,7 +3,7 @@
      Без това Windows смята "NumPad-Setup.exe" за стар инсталатор и показва "Помощник по съвместимостта на програмите".
      DPI НЕ се задава тук - програмата сама превключва DPI режима (SetThreadDpiAwarenessContext). -->
 <assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
-  <assemblyIdentity version="2.5.0.0" name="MaxaSoft.NumPad" type="win32"/>
+  <assemblyIdentity version="2.6.0.0" name="MaxaSoft.NumPad" type="win32"/>
   <trustInfo xmlns="urn:schemas-microsoft-com:asm.v2">
     <security>
       <requestedPrivileges xmlns="urn:schemas-microsoft-com:asm.v3">

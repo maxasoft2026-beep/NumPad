@@ -1,5 +1,5 @@
-﻿// NumPad 2.5.0 - виртуална клавиатура за Windows: цифри + Enter и още 8 вида клавиатури.
-// - предвиждане на текст при стандартната клавиатура (БГ/EN): лента с 3 предложения, учи се от писането
+﻿// NumPad 2.6.0 - виртуална клавиатура за Windows: цифри + Enter и още 8 вида клавиатури.
+// - предвиждане на текст при стандартната клавиатура (32 речника - Languages.cs): лента с 3 предложения, учи се от писането
 // - до 6 бутона по избор (надпис + клавиш/комбинация или текст); показват се само активните
 // - бутоните по избор се скриват/показват с една отметка в Настройки (2.4.0)
 // NumPad-Setup.exe съдържа NumPad.exe и го инсталира в Program Files\MaxaSoft\NumPad (от 2.5.0; тихо обновяване - Update.cs)
@@ -28,13 +28,13 @@ using Microsoft.Win32;
 [assembly: AssemblyCompany("Maxa Soft")]
 [assembly: AssemblyProduct("NumPad")]
 [assembly: AssemblyCopyright("© 2026 Maxa Soft")]
-[assembly: AssemblyVersion("2.5.0.0")]
-[assembly: AssemblyFileVersion("2.5.0.0")]
-[assembly: AssemblyInformationalVersion("2.5.0")]
+[assembly: AssemblyVersion("2.6.0.0")]
+[assembly: AssemblyFileVersion("2.6.0.0")]
+[assembly: AssemblyInformationalVersion("2.6.0")]
 
 static class App
 {
-    public const string Version = "2.5.0";
+    public const string Version = "2.6.0";
     public const int CustomCount = 8;      // бутони по избор
     public const int CustomLabelMax = 15;   // знаци в надписа им
 
@@ -219,8 +219,19 @@ static class L
         { "setForget",    new[] { "Изтрий научените думи",            "Delete learned words" } },
         { "setForgetAsk", new[] { "Да изтрия ли всички думи, научени от писането ти?", "Delete all words learned from your typing?" } },
         { "setForgetDone",new[] { "Научените думи са изтрити.",       "The learned words have been deleted." } },
-        { "setDictSrc",   new[] { "Речници: {0} (субтитри, {1}) и {2} (новини и Уикипедия, {3})",
-                                  "Dictionaries: {0} (subtitles, {1}) and {2} (news and Wikipedia, {3})" } },
+        { "setDictSrc",   new[] { "Речници: {0} (субтитри, {1}); за български и {2} ({3})",
+                                  "Dictionaries: {0} (subtitles, {1}); Bulgarian also {2} ({3})" } },
+        { "setLangs",     new[] { "Езици на клавиатурата:",           "Keyboard languages:" } },
+        { "setRude",      new[] { "Предлагай и ругатни",              "Suggest swear words too" } },
+        { "setAutoShow",  new[] { "Показвай се при щракване в поле за писане", "Show when I click a text field" } },
+        { "setTheme",     new[] { "Цветове:",                         "Colours:" } },
+        { "th.dark",      new[] { "Тъмни",                            "Dark" } },
+        { "th.light",     new[] { "Светли",                           "Light" } },
+        { "th.blue",      new[] { "Сини",                             "Blue" } },
+        { "th.contrast",  new[] { "Висок контраст",                   "High contrast" } },
+        { "th.system",    new[] { "Като Windows",                     "Same as Windows" } },
+        { "langTip",      new[] { "Смени езика; десен бутон - избор на езици", "Change language; right-click to choose languages" } },
+        { "langMore",     new[] { "Избери езици...",                  "Choose languages..." } },
         { "setClose",     new[] { "Затвори",                          "Close" } },
         { "setResetAsk",  new[] { "Да върна ли всички настройки, размери и позиции по подразбиране?",
                                   "Reset all settings, sizes and positions to their defaults?" } },
@@ -294,7 +305,7 @@ static class L
         { "lay.numpad",   new[] { "Цифров блок",                      "Numeric keypad" } },
         { "lay.account",  new[] { "Счетоводна",                       "Accounting" } },
         { "lay.excel",    new[] { "Excel / таблици",                  "Excel / spreadsheets" } },
-        { "lay.qwerty",   new[] { "Стандартна (QWERTY, БГ/EN)",       "Standard (QWERTY, BG/EN)" } },
+        { "lay.qwerty",   new[] { "Стандартна (букви)",               "Standard (letters)" } },
         { "lay.nav",      new[] { "Навигация",                        "Navigation" } },
         { "lay.fn",       new[] { "Функционални",                     "Function keys" } },
         { "lay.media",    new[] { "Мултимедия",                       "Media" } },
@@ -388,6 +399,10 @@ public class Settings
     public List<CustomButton> Custom { get; set; }
     public bool Predict { get; set; }   // предвиждане на текст (2.4.0), по подразбиране включено
     public bool Learn { get; set; }     // учене от писането
+    public List<string> Langs { get; set; } // отметнатите езици (2.6.0); липсва в по-старите файлове
+    public bool Rude { get; set; }      // предлагай и ругатни (2.6.0), по подразбиране изключено
+    public bool AutoShow { get; set; }  // показвай се при щракване в поле за писане (2.6.0), по подразбиране изключено
+    public string Theme { get; set; }   // цветове (2.6.0)
     public bool ShowCustom { get; set; } // бутоните по избор се показват (2.4.0); скрити - настройките им се пазят
     public int DefaultsVer { get; set; } // 1 = подразбиранията на 2.4.0 (стандартна клавиатура); 2 = на 2.5.0 (стартира с Windows)
 
@@ -402,7 +417,8 @@ public class Settings
         Custom = new List<CustomButton>();
         TopMost = true;
         Opacity = 100;
-        QwertyLang = "bg";
+        QwertyLang = null;
+        Theme = "dark";
         Layouts = new Dictionary<string, LayoutState>();
     }
 
@@ -420,6 +436,7 @@ public class Settings
         if (s == null)
         {
             s = new Settings();
+            s.Langs = global::Langs.Defaults();
             // миграция: съветът за трея вече е бил показан от стара версия
             try
             {
@@ -438,7 +455,10 @@ public class Settings
             s.DefaultsVer = 1;
         }
         if (s.Lang != "en") s.Lang = "bg";
-        if (s.QwertyLang != "en") s.QwertyLang = "bg";
+        if (s.Langs == null) s.Langs = new List<string> { "bg", "en" };   // от версия преди 2.6.0
+        s.Langs = global::Langs.Clean(s.Langs);
+        if (!s.Langs.Contains(s.QwertyLang)) s.QwertyLang = s.Langs[0];
+        if (Array.IndexOf(global::Theme.Ids, s.Theme) < 0) s.Theme = "dark";
         if (s.Opacity < 50 || s.Opacity > 100) s.Opacity = 100;
         if (Layouts_Find(s.Layout) == null) s.Layout = "qwerty";
         s.NormalizeCustom();
@@ -616,7 +636,7 @@ enum KeyKind { Key, Text, Char, Mod, Caps, Lang, Special }
 
 static class Mods
 {
-    public const int Shift = 1, Ctrl = 2, Alt = 4, Win = 8;
+    public const int Shift = 1, Ctrl = 2, Alt = 4, Win = 8, AltGr = 16;
 }
 
 static class VK
@@ -629,7 +649,7 @@ static class VK
         VOLUME_MUTE = 0xAD, VOLUME_DOWN = 0xAE, VOLUME_UP = 0xAF,
         MEDIA_NEXT = 0xB0, MEDIA_PREV = 0xB1, MEDIA_STOP = 0xB2, MEDIA_PLAY_PAUSE = 0xB3,
         OEM_1 = 0xBA, OEM_PLUS = 0xBB, OEM_COMMA = 0xBC, OEM_MINUS = 0xBD, OEM_PERIOD = 0xBE, OEM_2 = 0xBF,
-        OEM_3 = 0xC0, OEM_4 = 0xDB, OEM_5 = 0xDC, OEM_6 = 0xDD, OEM_7 = 0xDE;
+        OEM_3 = 0xC0, OEM_4 = 0xDB, OEM_5 = 0xDC, OEM_6 = 0xDD, OEM_7 = 0xDE, OEM_102 = 0xE2;
 }
 
 class KeyDef
@@ -715,7 +735,7 @@ static class Keyboards
 {
     public static readonly string[] Order = { "digits", "numpad", "account", "excel", "qwerty", "nav", "fn", "media", "symbols" };
 
-    public static KeyboardDef Create(string id)
+    public static KeyboardDef Create(string id, bool iso = false)
     {
         switch (id)
         {
@@ -723,7 +743,7 @@ static class Keyboards
             case "numpad": return Numpad();
             case "account": return Accounting();
             case "excel": return Excel();
-            case "qwerty": return Qwerty();
+            case "qwerty": return Qwerty(iso);
             case "nav": return Navigation();
             case "fn": return Functions();
             case "media": return Media();
@@ -840,28 +860,32 @@ static class Keyboards
         return b.Done();
     }
 
-    static KeyboardDef Qwerty()
+    // iso = европейска клавиатура: още един клавиш до левия Shift
+    static KeyboardDef Qwerty(bool iso)
     {
-        KB b = new KB("qwerty", 15, 5);
+        KB b = new KB("qwerty", 16, 5);
         b.Row(0).Add(KB.Ch(VK.OEM_3));
         foreach (char c in "1234567890") b.Add(KB.Ch((ushort)c));
-        b.Add(KB.Ch(VK.OEM_MINUS)).Add(KB.Ch(VK.OEM_PLUS)).Add(KB.Bksp(), 2);
+        b.Add(KB.Ch(VK.OEM_MINUS)).Add(KB.Ch(VK.OEM_PLUS)).Add(KB.Bksp(), 2).Add(KB.V("Del", VK.DELETE, 2));
 
         b.Row(1).Add(KB.V("Tab", VK.TAB, 2), 1.5f);
         foreach (char c in "QWERTYUIOP") b.Add(KB.Ch((ushort)c));
-        b.Add(KB.Ch(VK.OEM_4)).Add(KB.Ch(VK.OEM_6)).Add(KB.Ch(VK.OEM_5), 1.5f);
+        b.Add(KB.Ch(VK.OEM_4)).Add(KB.Ch(VK.OEM_6)).Add(KB.Ch(VK.OEM_5), 1.5f).Add(KB.V("Home", VK.HOME, 2));
 
         b.Row(2).Add(KB.Caps(), 1.75f);
         foreach (char c in "ASDFGHJKL") b.Add(KB.Ch((ushort)c));
-        b.Add(KB.Ch(VK.OEM_1)).Add(KB.Ch(VK.OEM_7)).Add(KB.Enter("Enter ↵"), 2.25f);
+        b.Add(KB.Ch(VK.OEM_1)).Add(KB.Ch(VK.OEM_7)).Add(KB.Enter("Enter ↵"), 2.25f).Add(KB.V("PgUp", VK.PRIOR, 2));
 
-        b.Row(3).Add(KB.M("Shift", Mods.Shift), 2.25f);
+        b.Row(3).Add(KB.M("Shift", Mods.Shift), iso ? 1.25f : 2.25f);
+        if (iso) b.Add(KB.Ch(VK.OEM_102));
         foreach (char c in "ZXCVBNM") b.Add(KB.Ch((ushort)c));
-        b.Add(KB.Ch(VK.OEM_COMMA)).Add(KB.Ch(VK.OEM_PERIOD)).Add(KB.Ch(VK.OEM_2)).Add(KB.M("Shift", Mods.Shift), 2.75f);
+        b.Add(KB.Ch(VK.OEM_COMMA)).Add(KB.Ch(VK.OEM_PERIOD)).Add(KB.Ch(VK.OEM_2)).Add(KB.M("Shift", Mods.Shift), 2.75f)
+                .Add(KB.V("PgDn", VK.NEXT, 2));
 
         b.Row(4).Add(KB.M("Ctrl", Mods.Ctrl), 1.25f).Add(KB.M("Win", Mods.Win), 1.25f).Add(KB.M("Alt", Mods.Alt), 1.25f)
-                .Add(KB.V("k.space", VK.SPACE), 5).Add(KB.Lang(), 1.25f).Add(KB.V("Esc", VK.ESCAPE, 2))
-                .Add(KB.V("←", VK.LEFT, 2)).Add(KB.V("↑", VK.UP, 2)).Add(KB.V("↓", VK.DOWN, 2)).Add(KB.V("→", VK.RIGHT, 2));
+                .Add(KB.V("k.space", VK.SPACE), 4).Add(KB.M("AltGr", Mods.AltGr), 1).Add(KB.Lang(), 1.25f).Add(KB.V("Esc", VK.ESCAPE, 2))
+                .Add(KB.V("←", VK.LEFT, 2)).Add(KB.V("↑", VK.UP, 2)).Add(KB.V("↓", VK.DOWN, 2)).Add(KB.V("→", VK.RIGHT, 2))
+                .Add(KB.V("End", VK.END, 2));
         return b.Done();
     }
 
@@ -1004,18 +1028,28 @@ static class Sender
         return i;
     }
 
+    // десният Alt (AltGr) е "разширен" клавиш
+    static INPUT ScanEx(ushort scan, bool up)
+    {
+        INPUT i = Scan(scan, up);
+        i.U.ki.dwFlags |= KEYEVENTF_EXTENDEDKEY;
+        return i;
+    }
+
     // въвежда текст като Unicode символи - не зависи от подредбата в целевата програма
     public static void Text(string s, IntPtr hkl)
     {
         List<INPUT> l = new List<INPUT>();
         foreach (char c in s)
         {
-            ushort scan; bool shift;
-            if (RealKeys && KeyLayouts.ScanFor(c, hkl, out scan, out shift))
+            ushort scan; bool shift, altgr;
+            if (RealKeys && KeyLayouts.ScanFor(c, hkl, out scan, out shift, out altgr))
             {
+                if (altgr) l.Add(ScanEx(0x38, false));
                 if (shift) l.Add(Scan(0x2A, false));
                 l.Add(Scan(scan, false)); l.Add(Scan(scan, true));
                 if (shift) l.Add(Scan(0x2A, true));
+                if (altgr) l.Add(ScanEx(0x38, true));
                 continue;
             }
             INPUT d = new INPUT(); d.type = INPUT_KEYBOARD; d.U.ki.wScan = c; d.U.ki.dwFlags = KEYEVENTF_UNICODE;
@@ -1042,48 +1076,131 @@ static class KeyLayouts
     [DllImport("user32.dll")]
     public static extern short GetKeyState(int vk);
 
-    static IntPtr bg = IntPtr.Zero, en = IntPtr.Zero;
+    [DllImport("user32.dll")]
+    static extern bool UnloadKeyboardLayout(IntPtr hkl);
 
-    static IntPtr Find(int lang, string fallbackId)
+    static readonly Dictionary<string, IntPtr> hkls = new Dictionary<string, IntPtr>();
+    static readonly List<IntPtr> loaded = new List<IntPtr>();   // заредените от нас - махат се при изход
+
+    static List<IntPtr> Installed()
     {
-        try
-        {
-            IntPtr[] a = new IntPtr[32];
-            int n = GetKeyboardLayoutList(32, a);
-            for (int i = 0; i < n; i++)
-                if (((long)a[i] & 0x3FF) == (lang & 0x3FF) && ((long)a[i] & 0xFFFF) == lang) return a[i];
-            for (int i = 0; i < n; i++)
-                if (((long)a[i] & 0x3FF) == (lang & 0x3FF)) return a[i];
-            return LoadKeyboardLayout(fallbackId, 0x80 /* KLF_NOTELLSHELL */);
-        }
-        catch { return IntPtr.Zero; }
+        IntPtr[] a = new IntPtr[64];
+        int n = GetKeyboardLayoutList(64, a);
+        List<IntPtr> r = new List<IntPtr>();
+        for (int i = 0; i < n; i++) r.Add(a[i]);
+        return r;
     }
 
-    public static IntPtr Bg { get { if (bg == IntPtr.Zero) bg = Find(0x0402, "00000402"); return bg; } }
-    public static IntPtr En { get { if (en == IntPtr.Zero) en = Find(0x0409, "00000409"); return en; } }
+    public static List<int> InstalledLangs()
+    {
+        List<int> r = new List<int>();
+        try { foreach (IntPtr h in Installed()) r.Add((int)((long)h & 0xFFFF)); } catch { }
+        return r;
+    }
+
+    // дава ли подредбата буквите на езика (в Windows може да има напр. "български" с американска подредба)
+    static bool Fits(LangDef d, IntPtr h)
+    {
+        IntPtr us = d.Id == "en" ? h : En;
+        bool dead;
+        string s = Char(0x44 /* D */, false, false, false, h, us, out dead);
+        if (string.IsNullOrEmpty(s)) return false;
+        char c = s[0];
+        return d.Script == 'C' ? c >= 0x400 && c < 0x530 : d.Script == 'G' ? c >= 0x370 && c < 0x400 : c < 0x250;
+    }
+
+    public static IntPtr For(string lang)
+    {
+        LangDef d = Langs.Get(lang);
+        IntPtr h;
+        if (hkls.TryGetValue(d.Id, out h)) return h;
+        try
+        {
+            List<IntPtr> have = Installed();
+            foreach (int id in d.LangIds)
+                foreach (IntPtr x in have)
+                    if (h == IntPtr.Zero && ((long)x & 0xFFFF) == id && Fits(d, x)) h = x;
+            if (h == IntPtr.Zero && d.AnyRegion)
+                foreach (IntPtr x in have)
+                    if (h == IntPtr.Zero && ((long)x & 0x3FF) == (d.LangIds[0] & 0x3FF) && Fits(d, x)) h = x;
+            if (h == IntPtr.Zero)
+            {
+                h = LoadKeyboardLayout(d.Klid, 0x80 /* KLF_NOTELLSHELL */);
+                if (h != IntPtr.Zero && !have.Contains(h)) loaded.Add(h);
+            }
+        }
+        catch { h = IntPtr.Zero; }
+        hkls[d.Id] = h;
+        return h;
+    }
+
+    public static void UnloadAll()
+    {
+        foreach (IntPtr h in loaded) try { UnloadKeyboardLayout(h); } catch { }
+        loaded.Clear();
+        hkls.Clear();
+    }
+
+    public static IntPtr Bg { get { return For("bg"); } }
+    public static IntPtr En { get { return For("en"); } }
 
     public static bool CapsOn { get { return (GetKeyState(VK.CAPITAL) & 1) != 0; } }
 
     // символът, който физическият клавиш дава в дадената подредба (null, ако няма).
     // usVk е кодът на клавиша в английската (US) подредба - по него намираме физическия клавиш
     // (scan code), а после кода му в избраната подредба, защото в БДС/фонетичната VK кодовете са други.
-    public static string CharFor(ushort usVk, bool shift, bool caps, IntPtr hkl)
+    // dead = "мъртъв" клавиш (ударение), който чака буква; тогава се връща самият знак
+    public static string CharFor(ushort usVk, bool shift, bool caps, bool altgr, IntPtr hkl, out bool dead)
     {
-        if (hkl == IntPtr.Zero) return null;
+        return Char(usVk, shift, caps, altgr, hkl, En, out dead);
+    }
+
+    static byte[] State(bool shift, bool caps, bool altgr)
+    {
         byte[] ks = new byte[256];
         if (shift) { ks[0x10] = 0x80; ks[0xA0] = 0x80; }
         if (caps) ks[0x14] = 0x01;
+        if (altgr) { ks[0x11] = 0x80; ks[0xA2] = 0x80; ks[0x12] = 0x80; ks[0xA5] = 0x80; }
+        return ks;
+    }
+
+    static string Char(ushort usVk, bool shift, bool caps, bool altgr, IntPtr hkl, IntPtr us, out bool dead)
+    {
+        dead = false;
+        if (hkl == IntPtr.Zero) return null;
         StringBuilder sb = new StringBuilder(8);
-        uint sc = MapVirtualKeyEx(usVk, 0 /* VK -> scan */, En);
+        uint sc = MapVirtualKeyEx(usVk, 0 /* VK -> scan */, us);
         if (sc == 0) return null;
         uint vk = MapVirtualKeyEx(sc, 1 /* scan -> VK */, hkl);
         if (vk == 0) return null;
+        byte[] ks = State(shift, caps, altgr);
         int r = ToUnicodeEx(vk, sc, ks, sb, 8, 0x4 /* без промяна на състоянието */, hkl);
-        if (r < 0) r = 1;   // "мъртъв" клавиш (ударение) - връщаме самия знак
+        if (r < 0)
+        {
+            dead = true;
+            r = 1;
+            // преди Windows 10 1607 флагът 4 го няма и ударението остава в паметта - второ повикване го изчиства
+            ToUnicodeEx(vk, sc, ks, new StringBuilder(8), 8, 0x4, hkl);
+        }
         if (r <= 0 || sb.Length == 0) return null;
         string s = sb.ToString(0, Math.Min(r, sb.Length));
         if (s.Length == 1 && char.IsControl(s[0])) return null;
         return s;
+    }
+
+    // ударение + буква: Windows ги съчетава по правилата на подредбата ("´" + "a" -> "á", "´" + "x" -> "´x")
+    public static string Compose(ushort deadVk, bool deadShift, bool deadAlt, ushort usVk, bool shift, bool caps, bool altgr, IntPtr hkl)
+    {
+        uint sc1 = MapVirtualKeyEx(deadVk, 0, En), sc2 = MapVirtualKeyEx(usVk, 0, En);
+        uint vk1 = MapVirtualKeyEx(sc1, 1, hkl), vk2 = MapVirtualKeyEx(sc2, 1, hkl);
+        StringBuilder sb = new StringBuilder(8);
+        int r = ToUnicodeEx(vk1, sc1, State(deadShift, caps, deadAlt), sb, 8, 0, hkl);
+        if (r >= 0) return null;
+        sb = new StringBuilder(8);
+        r = ToUnicodeEx(vk2, sc2, State(shift, caps, altgr), sb, 8, 0, hkl);
+        if (r == 0) { sb = new StringBuilder(8); r = ToUnicodeEx(0x20, 0x39, new byte[256], sb, 8, 0, hkl); }   // изчиства ударението
+        if (r <= 0) return null;
+        return sb.ToString(0, Math.Min(r, sb.Length));
     }
 
     // знакът върху клавиша в английската подредба (за имена като "Ctrl+;")
@@ -1093,13 +1210,14 @@ static class KeyLayouts
         catch { return '\0'; }
     }
 
-    // физическият клавиш (scan code), който дава знака в подредбата; само без или със Shift
-    public static bool ScanFor(char c, IntPtr hkl, out ushort scan, out bool shift)
+    // физическият клавиш (scan code), който дава знака в подредбата; без или със Shift и AltGr
+    public static bool ScanFor(char c, IntPtr hkl, out ushort scan, out bool shift, out bool altgr)
     {
-        scan = 0; shift = false;
+        scan = 0; shift = false; altgr = false;
         short r = VkKeyScanEx(c, hkl);
-        if (r == -1 || (r & 0x600) != 0) return false;
+        if (r == -1 || ((r & 0x600) != 0 && (r & 0x600) != 0x600)) return false;
         shift = (r & 0x100) != 0;
+        altgr = (r & 0x600) != 0;
         if (CapsOn && char.IsLetter(c)) shift = !shift;   // Caps Lock важи и за истинските клавиши
         scan = (ushort)MapVirtualKeyEx((uint)(r & 0xFF), 0, hkl);
         return scan != 0;
@@ -1118,7 +1236,7 @@ static class KeyLayouts
 }
 
 // ======================= Предвиждане на текст (2.4.0) =======================
-// Речник по честота (вграден: БГ 40 000 думи от субтитри, новини и Уикипедия; EN 30 000) + думите, научени от писането на потребителя
+// Речник по честота (вграден: БГ 40 000 думи от субтитри, новини и Уикипедия; другите езици по 30 000 - words.pak) + думите, научени от писането на потребителя
 // (%APPDATA%\NumPad\learned_<език>.txt и next_<език>.txt - само на този компютър).
 // Нови думи извън речника се предлагат едва след като са написани 3 пъти.
 // В полета за парола нищо не се учи (проверка през UI Automation).
@@ -1129,6 +1247,7 @@ static class Predictor
         public string[] Words = new string[0];
         public Dictionary<string, int> Rank = new Dictionary<string, int>(StringComparer.Ordinal);
         public Dictionary<string, string> Display = new Dictionary<string, string>(StringComparer.Ordinal); // "софия" -> "София"
+        public HashSet<string> Rude = new HashSet<string>(StringComparer.Ordinal);   // ругатните (в речника са с "!" отпред)
         public Dictionary<string, int> User = new Dictionary<string, int>(StringComparer.Ordinal);
         public Dictionary<string, Dictionary<string, int>> Next = new Dictionary<string, Dictionary<string, int>>(StringComparer.Ordinal);
         public bool Dirty;
@@ -1139,7 +1258,9 @@ static class Predictor
     static readonly object sync = new object();
     static readonly Dictionary<string, Dict> dicts = new Dictionary<string, Dict>();
 
-    static string Norm(string lang) { return lang == "en" ? "en" : "bg"; }
+    public static bool AllowRude;   // настройката "Предлагай и ругатни"
+
+    static string Norm(string lang) { return Langs.Get(lang).Id; }
     static string UserFile(string lang) { return Path.Combine(App.DataDir, "learned_" + lang + ".txt"); }
     static string NextFile(string lang) { return Path.Combine(App.DataDir, "next_" + lang + ".txt"); }
 
@@ -1151,9 +1272,9 @@ static class Predictor
         d = new Dict();
         try
         {
-            Stream s = Assembly.GetExecutingAssembly().GetManifestResourceStream("words_" + lang + ".gz");
+            Stream s = WordsPak.Get(lang);
             if (s != null)
-                using (StreamReader r = new StreamReader(new System.IO.Compression.GZipStream(s, System.IO.Compression.CompressionMode.Decompress), Encoding.UTF8))
+                using (StreamReader r = new StreamReader(s, Encoding.UTF8))
                 {
                     List<string> list = new List<string>();
                     string line;
@@ -1161,7 +1282,10 @@ static class Predictor
                     {
                         line = line.Trim();
                         if (line.Length == 0) continue;
-                        string lw = line.ToLowerInvariant();
+                        bool rude = line[0] == '!';
+                        if (rude) line = line.Substring(1);
+                        string lw = Langs.Lower(lang, line);
+                        if (rude) d.Rude.Add(lw);
                         if (d.Rank.ContainsKey(lw)) continue;
                         if (lw != line) d.Display[lw] = line;   // собствено име - пише се с главна буква
                         d.Rank[lw] = list.Count;
@@ -1211,6 +1335,8 @@ static class Predictor
         return d.Rank.ContainsKey(w) || userCount >= NewWordMin;
     }
 
+    static bool Hidden(Dict d, string w) { return !AllowRude && d.Rude.Contains(w); }
+
     // до n предложения: за започната дума (prefix) или за следваща дума (prefix = "")
     public static List<string> Suggest(string lang, string prefix, string prev, int n)
     {
@@ -1218,8 +1344,9 @@ static class Predictor
         lock (sync)
         {
             Dict d = Get(lang);
-            string p = (prefix ?? "").Replace('’', '\'').ToLowerInvariant();
-            string pv = string.IsNullOrEmpty(prev) ? null : prev.ToLowerInvariant();
+            lang = Norm(lang);
+            string p = Langs.Lower(lang, prefix ?? "");
+            string pv = string.IsNullOrEmpty(prev) ? null : Langs.Lower(lang, prev);
             Dictionary<string, int> next = null;
             if (pv != null) d.Next.TryGetValue(pv, out next);
 
@@ -1231,7 +1358,7 @@ static class Predictor
                 foreach (KeyValuePair<string, int> kv in next)
                 {
                     int uc; d.User.TryGetValue(kv.Key, out uc);
-                    if (Usable(d, kv.Key, uc)) score[kv.Key] = kv.Value;
+                    if (Usable(d, kv.Key, uc) && !Hidden(d, kv.Key)) score[kv.Key] = kv.Value;
                 }
             }
             else
@@ -1240,14 +1367,14 @@ static class Predictor
                 for (int i = 0; i < d.Words.Length && found < 40; i++)
                 {
                     string w = d.Words[i];
-                    if (w.Length <= p.Length || !w.StartsWith(p, StringComparison.Ordinal)) continue;
+                    if (w.Length <= p.Length || !w.StartsWith(p, StringComparison.Ordinal) || Hidden(d, w)) continue;
                     found++;
                     score[w] = Score(d, w, i, next);
                 }
                 foreach (KeyValuePair<string, int> kv in d.User)
                 {
                     string w = kv.Key;
-                    if (score.ContainsKey(w) || w.Length <= p.Length || !w.StartsWith(p, StringComparison.Ordinal)) continue;
+                    if (score.ContainsKey(w) || w.Length <= p.Length || !w.StartsWith(p, StringComparison.Ordinal) || Hidden(d, w)) continue;
                     int rank;
                     if (d.Rank.TryGetValue(w, out rank)) score[w] = Score(d, w, rank, next);
                     else if (kv.Value >= NewWordMin) score[w] = Score(d, w, -1, next);
@@ -1302,7 +1429,7 @@ static class Predictor
         for (int i = 0; i < d.Words.Length; i++)
         {
             string w = d.Words[i];
-            if (Math.Abs(w.Length - p.Length) > max) continue;
+            if (Math.Abs(w.Length - p.Length) > max || Hidden(d, w)) continue;
             int dist = Distance(p, w, max);
             if (dist <= max) found.Add(new KeyValuePair<string, double>(w, dist * 1000000.0 + i - 100 * UserCount(d, w)));
         }
@@ -1358,8 +1485,9 @@ static class Predictor
     public static void Learn(string lang, string prev, string word)
     {
         if (!Learnable(word)) return;
-        string w = word.Replace('’', '\'').ToLowerInvariant();
-        string pv = Learnable(prev) ? prev.Replace('’', '\'').ToLowerInvariant() : null;
+        lang = Norm(lang);
+        string w = Langs.Lower(lang, word);
+        string pv = Learnable(prev) ? Langs.Lower(lang, prev) : null;
         lock (sync)
         {
             Dict d = Get(lang);
@@ -1448,14 +1576,15 @@ static class Predictor
         File.Move(tmp, path);
     }
 
-    // изтрива всичко научено (и за двата езика)
+    // изтрива всичко научено (за всички езици)
     public static void Forget()
     {
         lock (sync)
         {
             foreach (Dict d in dicts.Values) { d.User.Clear(); d.Next.Clear(); d.Dirty = false; }
-            foreach (string lang in new[] { "bg", "en" })
+            foreach (LangDef ld in Langs.All)
             {
+                string lang = ld.Id;
                 try { File.Delete(UserFile(lang)); } catch { }
                 try { File.Delete(NextFile(lang)); } catch { }
             }
@@ -1490,9 +1619,10 @@ static class Predictor
     {
         if (string.IsNullOrEmpty(word)) return word;
         bool first = !string.IsNullOrEmpty(typed) && char.IsUpper(typed[0]);
-        bool all = first && typed.Length > 1 && typed.ToUpperInvariant() == typed && typed.ToLowerInvariant() != typed;
-        if (all) return word.ToUpperInvariant();
-        if (first || (Norm(lang) == "en" && word.StartsWith("i'"))) return char.ToUpperInvariant(word[0]) + word.Substring(1);
+        lang = Norm(lang);
+        bool all = first && typed.Length > 1 && Langs.Upper(lang, typed) == typed && Langs.Lower(lang, typed) != typed;
+        if (all) return Langs.Upper(lang, word);
+        if (first || (lang == "en" && word.StartsWith("i'"))) return Langs.Upper(lang, word.Substring(0, 1)) + word.Substring(1);
         return word;
     }
 }
@@ -1524,6 +1654,10 @@ class NumPadForm : Form
     //  менюто в трея, настройките и съобщенията остават мащабирани от Windows.)
     static readonly IntPtr DPI_AWARENESS_CONTEXT_UNAWARE = new IntPtr(-1);
     static readonly IntPtr DPI_AWARENESS_CONTEXT_SYSTEM_AWARE = new IntPtr(-2);
+    static readonly IntPtr DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2 = new IntPtr(-4);
+    const int WM_DPICHANGED = 0x02E0;
+    [DllImport("dwmapi.dll")]
+    static extern int DwmSetWindowAttribute(IntPtr h, int attr, ref int value, int size);
     [DllImport("user32.dll")]
     static extern IntPtr SetThreadDpiAwarenessContext(IntPtr ctx);
     [DllImport("user32.dll")]
@@ -1535,6 +1669,13 @@ class NumPadForm : Form
         catch { return IntPtr.Zero; }   // Windows 7/8 - остава мащабиране от Windows
     }
 
+    // клавиатурата е остра на всеки екран (Windows 10 1703+); иначе - по мащаба на основния екран
+    static IntPtr EnterKeypadDpi()
+    {
+        IntPtr old = EnterDpi(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+        return old != IntPtr.Zero ? old : EnterDpi(DPI_AWARENESS_CONTEXT_SYSTEM_AWARE);
+    }
+
     static IntPtr EnterSystemDpi() { return EnterDpi(DPI_AWARENESS_CONTEXT_SYSTEM_AWARE); }
 
     static void LeaveDpi(IntPtr old)
@@ -1544,8 +1685,12 @@ class NumPadForm : Form
     }
 
     // мащаб спрямо 96 DPI, видян от прозореца на клавиатурата
-    float dpiScale = 1f;
+    float dpiScale = 1f;   // на екрана, на който е клавиатурата
+    int winDpi = 96;
+    float sysScale = 1f;   // на основния екран: по него са шрифтовете, настройките и таблото
     int sysDpi = 96;
+    bool perMonitor;
+    Theme theme = Theme.Get("dark");
 
     // размер по подразбиране на основния вид (логически пиксели при 96 DPI):
     // 2.1.2 беше 150x120, тук е x1.3
@@ -1594,6 +1739,12 @@ class NumPadForm : Form
             m.Result = (IntPtr)MA_NOACTIVATE;
             return;
         }
+        if (m.Msg == WM_DPICHANGED && perMonitor)
+        {
+            m.Result = IntPtr.Zero;
+            KeypadDpiChanged((int)((long)m.WParam & 0xFFFF), m.LParam);
+            return;
+        }
         base.WndProc(ref m);
     }
 
@@ -1610,7 +1761,7 @@ class NumPadForm : Form
 
     protected override void CreateHandle()
     {
-        IntPtr old = EnterDpi(DPI_AWARENESS_CONTEXT_SYSTEM_AWARE);
+        IntPtr old = EnterKeypadDpi();
         try
         {
             base.CreateHandle();
@@ -1622,6 +1773,7 @@ class NumPadForm : Form
     protected override void OnHandleCreated(EventArgs e)
     {
         base.OnHandleCreated(e);
+        TitleBarColour();
         LayoutKeys();
     }
 
@@ -1659,14 +1811,23 @@ class NumPadForm : Form
         StartPosition = FormStartPosition.Manual;
         Opacity = cfg.Opacity / 100.0;
 
-        IntPtr oldCtx = EnterDpi(DPI_AWARENESS_CONTEXT_SYSTEM_AWARE);
+        theme = Theme.Get(cfg.Theme);
+        Predictor.AllowRude = cfg.Rude;
+        IntPtr sysCtx = EnterSystemDpi();
+        if (sysCtx != IntPtr.Zero)
+        {
+            try { sysDpi = (int)GetDpiForSystem(); } catch { sysDpi = 96; }
+            LeaveDpi(sysCtx);
+        }
+        sysScale = sysDpi / 96f;
+        winDpi = sysDpi;
+        dpiScale = sysScale;
+        IntPtr pm = EnterDpi(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+        perMonitor = pm != IntPtr.Zero;
+        LeaveDpi(pm);
+        IntPtr oldCtx = EnterKeypadDpi();
         try
         {
-            if (oldCtx != IntPtr.Zero)
-            {
-                try { sysDpi = (int)GetDpiForSystem(); } catch { sysDpi = 96; }
-                dpiScale = sysDpi / 96f;
-            }
             BuildChrome();
             SetKeyboard(cfg.Layout, false);
         }
@@ -1692,7 +1853,19 @@ class NumPadForm : Form
         saveTimer.Tick += delegate { Predictor.Save(); };
         saveTimer.Start();
         FormClosing += OnFormClosing;
-        ResizeEnd += delegate { RememberBounds(); };
+        ResizeEnd += delegate
+        {
+            // след влачене: ако мащабът е останал от другия екран, прозорецът се изравнява
+            int d = perMonitor ? Mon.Dpi(Bounds, winDpi) : winDpi;
+            if (d != winDpi)
+            {
+                Size sz = new Size(Width * d / winDpi, Height * d / winDpi);
+                SetWinDpi(d);
+                Size = sz;
+                LayoutHeader(); LayoutBar(); LayoutKeys();
+            }
+            RememberBounds();
+        };
         keyArea.Resize += delegate { LayoutKeys(); };
         Shown += delegate { if (OpenSettingsOnStart) BeginInvoke((MethodInvoker)OpenSettings); };
 
@@ -1726,6 +1899,85 @@ class NumPadForm : Form
         ExitApp();
     }
 
+    // клавиатурата е преместена на екран с друг мащаб (или мащабът е сменен)
+    void KeypadDpiChanged(int dpi, IntPtr rect)
+    {
+        // при нов прозорец на втория екран Windows праща първо мащаба на основния - важи истинският мащаб на екрана
+        int real = rect == IntPtr.Zero ? dpi : Mon.Dpi(Bounds, dpi);
+        if (real == winDpi || real < 48) return;
+        SetWinDpi(real);
+        if (!applyingBounds && rect != IntPtr.Zero && real == dpi)
+        {
+            int[] r = new int[4];
+            Marshal.Copy(rect, r, 0, 4);
+            applyingBounds = true;
+            Bounds = Rectangle.FromLTRB(r[0], r[1], r[2], r[3]);
+            applyingBounds = false;
+        }
+        LayoutHeader();
+        LayoutBar();
+        LayoutKeys();
+        ApplyMenuFont(kbMenu);
+    }
+
+    void SetWinDpi(int dpi)
+    {
+        if (dpi == winDpi) return;
+        winDpi = dpi;
+        dpiScale = dpi / 96f;
+        header.Height = Px(HeaderH);
+        suggestBar.Height = Px(BarH);
+        MinimumSize = new Size(Px(80), Px(70));
+    }
+
+    // менютата на клавиатурата - с размера на екрана, на който е тя
+    void ApplyMenuFont(ToolStrip menu)
+    {
+        if (menu == null || !perMonitor) return;
+        Font f = SystemFonts.MenuFont;
+        menu.Font = new Font(f.FontFamily, f.SizeInPoints * winDpi / sysDpi, f.Style, GraphicsUnit.Point);
+    }
+
+    void TitleBarColour()
+    {
+        try { int on = theme.Dark ? 1 : 0; DwmSetWindowAttribute(Handle, 20 /* тъмна заглавна лента */, ref on, 4); } catch { }
+    }
+
+    void ApplyTheme()
+    {
+        theme = Theme.Get(cfg.Theme);
+        BackColor = theme.Back;
+        keyArea.BackColor = theme.Back;
+        header.BackColor = theme.Bar;
+        suggestBar.BackColor = theme.Bar;
+        headerTitle.BackColor = theme.Title;
+        headerTitle.ForeColor = theme.Fore;
+        foreach (NoFocusButton b in new[] { gear, real })
+        {
+            b.BackColor = theme.Bar;
+            b.ForeColor = theme.Fore;
+            b.FlatAppearance.MouseOverBackColor = theme.Hover;
+        }
+        PaintReal();
+        foreach (NoFocusButton b in suggBtn)
+        {
+            b.BackColor = theme.Suggest;
+            b.ForeColor = theme.Fore;
+            b.FlatAppearance.BorderSize = theme.Border ? 1 : 0;
+            b.FlatAppearance.BorderColor = theme.Fore;
+            b.FlatAppearance.MouseOverBackColor = Theme.Shade(theme.Suggest, 0.18f);
+            b.FlatAppearance.MouseDownBackColor = Theme.Shade(theme.Suggest, 0.35f);
+        }
+        if (IsHandleCreated) TitleBarColour();
+        RefreshKeyFaces();
+    }
+
+    void PaintReal()
+    {
+        real.BackColor = Sender.RealKeys ? theme.Accent : theme.Bar;
+        real.ForeColor = Sender.RealKeys ? theme.AccentFore : theme.Fore;
+    }
+
     int Px(float logical) { return (int)Math.Round(logical * dpiScale); }
 
     void BuildChrome()
@@ -1741,19 +1993,16 @@ class NumPadForm : Form
         header = new Panel();
         header.Dock = DockStyle.Top;
         header.Height = Px(HeaderH);
-        header.BackColor = Color.FromArgb(24, 24, 24);
         Controls.Add(header);
 
         headerTitle = new Label();
-        headerTitle.ForeColor = Color.FromArgb(235, 235, 235);
-        headerTitle.BackColor = Color.FromArgb(58, 58, 58);
         headerTitle.AutoSize = false;
         headerTitle.TextAlign = ContentAlignment.MiddleCenter;
         headerTitle.UseMnemonic = false;
         // клик върху името -> списък с видовете клавиатури (смяна направо от клавиатурата)
         headerTitle.Cursor = Cursors.Hand;
-        headerTitle.MouseEnter += delegate { headerTitle.BackColor = Color.FromArgb(0, 102, 204); };
-        headerTitle.MouseLeave += delegate { headerTitle.BackColor = Color.FromArgb(58, 58, 58); };
+        headerTitle.MouseEnter += delegate { headerTitle.BackColor = theme.Accent; headerTitle.ForeColor = theme.AccentFore; };
+        headerTitle.MouseLeave += delegate { headerTitle.BackColor = theme.Title; headerTitle.ForeColor = theme.Fore; };
         headerTitle.MouseUp += delegate (object s, MouseEventArgs e) { if (e.Button == MouseButtons.Left) ShowLayoutMenu(); };
         header.Controls.Add(headerTitle);
 
@@ -1761,9 +2010,6 @@ class NumPadForm : Form
         gear.Text = "⚙";
         gear.FlatStyle = FlatStyle.Flat;
         gear.FlatAppearance.BorderSize = 0;
-        gear.FlatAppearance.MouseOverBackColor = Color.FromArgb(70, 70, 70);
-        gear.BackColor = header.BackColor;
-        gear.ForeColor = Color.FromArgb(210, 210, 210);
         gear.Cursor = Cursors.Hand;
         gear.Padding = Padding.Empty;
         gear.Click += delegate { OpenSettings(); };
@@ -1775,15 +2021,12 @@ class NumPadForm : Form
         real.Text = "⇄";
         real.FlatStyle = FlatStyle.Flat;
         real.FlatAppearance.BorderSize = 0;
-        real.FlatAppearance.MouseOverBackColor = Color.FromArgb(70, 70, 70);
-        real.BackColor = header.BackColor;
-        real.ForeColor = Color.FromArgb(210, 210, 210);
         real.Cursor = Cursors.Hand;
         real.Padding = Padding.Empty;
         real.Click += delegate
         {
             Sender.RealKeys = !Sender.RealKeys;    // само докато програмата работи; при старт е изключено
-            real.BackColor = Sender.RealKeys ? Color.FromArgb(0, 120, 215) : header.BackColor;
+            PaintReal();
         };
         header.Controls.Add(real);
         new ToolTip().SetToolTip(real, L.T("realTip"));
@@ -1801,14 +2044,99 @@ class NumPadForm : Form
         real.ContextMenuStrip = kbMenu;
         suggestBar.ContextMenuStrip = kbMenu;
         foreach (NoFocusButton b in suggBtn) b.ContextMenuStrip = kbMenu;
+
+        // бутонът за езика: десен клик -> отметнатите езици
+        langMenu = new ContextMenuStrip();
+        langMenu.Items.Add("-");
+        langMenu.Opening += delegate { FillLangMenu(); };
+        ApplyTheme();
+        // тема "Като Windows": сменя се заедно с Windows
+        SystemEvents.UserPreferenceChanged += OnUserPreference;
+        Disposed += delegate { SystemEvents.UserPreferenceChanged -= OnUserPreference; };
+    }
+
+    void OnUserPreference(object s, UserPreferenceChangedEventArgs e)
+    {
+        if (cfg.Theme == "system" && e.Category == UserPreferenceCategory.General) OnKeypad(ApplyTheme);
+    }
+
+    ContextMenuStrip langMenu;
+
+    void FillLangMenu()
+    {
+        ApplyMenuFont(langMenu);
+        langMenu.Items.Clear();
+        foreach (string id in cfg.Langs)
+        {
+            LangDef d = Langs.Get(id);
+            ToolStripMenuItem it = new ToolStripMenuItem(L.Lang == "en" ? d.En : d.Bg);
+            it.Checked = id == cfg.QwertyLang;
+            it.Click += delegate { OnKeypad(delegate { SetLang(d.Id); }); };
+            langMenu.Items.Add(it);
+        }
+        langMenu.Items.Add(new ToolStripSeparator());
+        ToolStripMenuItem more = new ToolStripMenuItem(L.T("langMore"));
+        more.Click += delegate { OpenSettings(); };
+        langMenu.Items.Add(more);
+    }
+
+    bool Iso { get { return Langs.Get(cfg.QwertyLang).Iso; } }
+
+    void SetLang(string id)
+    {
+        if (id == cfg.QwertyLang) return;
+        bool iso = Iso;
+        cfg.QwertyLang = id;
+        cfg.Save();
+        dead = null;
+        ResetWord();
+        if (BarOn) Predictor.Preload(PredLang);
+        if (iso != Iso && kb != null && kb.Id == "qwerty") { SetKeyboard("qwerty", true); return; }   // с/без клавиша до левия Shift
+        RefreshKeyFaces();
+        LayoutKeys();
+    }
+
+    void NextLang()
+    {
+        int i = cfg.Langs.IndexOf(cfg.QwertyLang);
+        SetLang(cfg.Langs[(i + 1) % cfg.Langs.Count]);
+    }
+
+    // отметнатите езици са променени от Настройки
+    public void UiSetLangs(List<string> list)
+    {
+        cfg.Langs = Langs.Clean(list);
+        OnKeypad(delegate
+        {
+            if (!cfg.Langs.Contains(cfg.QwertyLang)) SetLang(cfg.Langs[0]);
+            cfg.Save();
+        });
+    }
+
+    public void UiSetRude(bool on)
+    {
+        cfg.Rude = on;
+        Predictor.AllowRude = on;
+        cfg.Save();
+        OnKeypad(UpdateSuggestions);
+    }
+
+    public void UiSetAutoShow(bool on) { cfg.AutoShow = on; cfg.Save(); }
+
+    public void UiSetTheme(string id)
+    {
+        cfg.Theme = id;
+        cfg.Save();
+        OnKeypad(ApplyTheme);
     }
 
     void FillKbMenu(ContextMenuStrip menu)
     {
+        ApplyMenuFont(menu);
         menu.Items.Clear();
 
         ToolStripMenuItem custom = new ToolStripMenuItem(L.T("customMenu"));
-        custom.Font = new Font(custom.Font, FontStyle.Bold);
+        custom.Font = new Font(menu.Font, FontStyle.Bold);
         custom.Click += delegate { OpenCustom(); };
         menu.Items.Add(custom);
 
@@ -1827,12 +2155,13 @@ class NumPadForm : Form
     void ShowLayoutMenu()
     {
         ContextMenuStrip m = new ContextMenuStrip();
+        ApplyMenuFont(m);
         foreach (string id in Keyboards.Order)
         {
             string lid = id;
             ToolStripMenuItem it = new ToolStripMenuItem(L.T("lay." + id));
             it.Checked = LayoutId == id;
-            if (it.Checked) it.Font = new Font(it.Font, FontStyle.Bold);
+            if (it.Checked) it.Font = new Font(m.Font, FontStyle.Bold);
             it.Click += delegate { UiSetKeyboard(lid); };
             m.Items.Add(it);
         }
@@ -1874,7 +2203,15 @@ class NumPadForm : Form
 
     // ---------- Вид клавиатура ----------
 
-    Size WindowFrame { get { return SizeFromClientSize(new Size(100, 100)) - new Size(100, 100); } }
+    Size WindowFrame
+    {
+        get
+        {
+            if (IsHandleCreated && Visible && WindowState == FormWindowState.Normal) return Size - ClientSize;
+            Size f = SizeFromClientSize(new Size(100, 100)) - new Size(100, 100);
+            return new Size((int)Math.Round(f.Width * (double)winDpi / sysDpi), (int)Math.Round(f.Height * (double)winDpi / sysDpi));
+        }
+    }
 
     // височината извън редовете с клавиши: рамка + заглавка + отстъпи
     int FixedHeightFor(KeyboardDef k) { return WindowFrame.Height + Px(HeaderH) + Px(6) + BarPx(k); }
@@ -1898,7 +2235,7 @@ class NumPadForm : Form
         if (k.Id == "qwerty")
         {
             // стандартната клавиатура: поне 40% от ширината на екрана (като истинска клавиатура), същите пропорции
-            int want = Screen.PrimaryScreen.WorkingArea.Width * 40 / 100;
+            int want = MyWork().Width * 40 / 100;
             if (want > r.Width)
             {
                 r.Height = (int)Math.Round(r.Height * (double)want / r.Width);
@@ -1911,11 +2248,12 @@ class NumPadForm : Form
     void SetKeyboard(string id, bool rememberCurrent, bool defaultPos = false)
     {
         if (rememberCurrent && kb != null) RememberBounds();
-        KeyboardDef k = Keyboards.Create(id) ?? Keyboards.Create("digits");
+        KeyboardDef k = Keyboards.Create(id, Iso) ?? Keyboards.Create("digits");
         Keyboards.AddCustom(k, cfg.ShowCustom ? cfg.Custom : null);
         kb = k;
         cfg.Layout = k.Id;
         stickyMods = 0;
+        dead = null;
         ResetWord();
         if (BarOn) Predictor.Preload(PredLang);
         StopRepeat();
@@ -1932,13 +2270,13 @@ class NumPadForm : Form
             NoFocusButton b = new NoFocusButton();
             b.FlatStyle = FlatStyle.Flat;
             b.FlatAppearance.BorderSize = 0;
-            b.ForeColor = Color.White;
             b.Cursor = Cursors.Hand;
             b.Padding = Padding.Empty;
             b.MouseDown += delegate (object s, MouseEventArgs e) { if (e.Button == MouseButtons.Left) PressKey(key); };
             b.MouseUp += delegate (object s, MouseEventArgs e) { if (e.Button == MouseButtons.Left) ReleaseKey(key); };
             b.MouseCaptureChanged += delegate { if (heldKey == key && !b.Capture) ReleaseKey(key); };
-            b.ContextMenuStrip = kbMenu;
+            b.ContextMenuStrip = key.Kind == KeyKind.Lang ? langMenu : kbMenu;
+            if (key.Kind == KeyKind.Lang) tips.SetToolTip(b, L.T("langTip"));
             key.Btn = b;
             keyArea.Controls.Add(b);
         }
@@ -1954,15 +2292,28 @@ class NumPadForm : Form
         cfg.Save();
     }
 
+    readonly ToolTip tips = new ToolTip();
+
+    // работната площ на екрана, на който е (или ще е) клавиатурата
+    Rectangle MyWork() { return IsHandleCreated && Visible ? Mon.Work(Bounds) : targetWork; }
+    Rectangle targetWork = Mon.PrimaryWork();
+
     void ApplyBoundsFor(KeyboardDef k, bool defaultPos)
     {
         Rectangle r;
         LayoutState st;
+        bool saved = cfg.Layouts.TryGetValue(k.Id, out st) && st.W > 0 && st.H > 0;
+        // мащабът на екрана, на който ще се появи - преди да се смятат размерите
+        Rectangle target = saved ? new Rectangle(st.X, st.Y, st.W, st.H)
+                         : !defaultPos && Width > 0 && Visible ? Bounds : new Rectangle(0, 0, 1, 1);
+        if (!Mon.OnAny(target)) target = new Rectangle(0, 0, 1, 1);
+        if (perMonitor) SetWinDpi(Mon.Dpi(target, winDpi));
+        targetWork = Mon.Work(target);
         Size def = LayoutDefaultSize(k);
-        if (cfg.Layouts.TryGetValue(k.Id, out st) && st.W > 0 && st.H > 0)
+        if (saved)
         {
-            float f = st.Dpi > 0 ? sysDpi / (float)st.Dpi : 1f;
-            r = new Rectangle((int)(st.X * f), (int)(st.Y * f), (int)(st.W * f), (int)(st.H * f));
+            float f = st.Dpi > 0 ? winDpi / (float)st.Dpi : 1f;
+            r = new Rectangle(st.X, st.Y, (int)(st.W * f), (int)(st.H * f));
             bool bar = BarFor(k);
             if (st.Bar != bar)
             {
@@ -1994,7 +2345,7 @@ class NumPadForm : Form
             }
             else
             {
-                Rectangle wa = Screen.PrimaryScreen.WorkingArea;
+                Rectangle wa = Mon.PrimaryWork();
                 r = new Rectangle(wa.Right - sz.Width - Px(20), wa.Bottom - sz.Height - Px(20), sz.Width, sz.Height);
             }
         }
@@ -2006,10 +2357,7 @@ class NumPadForm : Form
 
     static Rectangle Clamp(Rectangle r)
     {
-        Rectangle a = Screen.FromRectangle(r).WorkingArea;
-        bool visible = false;
-        foreach (Screen sc in Screen.AllScreens) if (sc.WorkingArea.IntersectsWith(r)) visible = true;
-        if (!visible) a = Screen.PrimaryScreen.WorkingArea;
+        Rectangle a = Mon.OnAny(r) ? Mon.Work(r) : Mon.PrimaryWork();
         r.Width = Math.Min(r.Width, a.Width);
         r.Height = Math.Min(r.Height, a.Height);
         r.X = Math.Max(a.Left, Math.Min(r.X, a.Right - r.Width));
@@ -2022,7 +2370,7 @@ class NumPadForm : Form
         if (kb == null || applyingBounds || WindowState != FormWindowState.Normal || Width <= 0) return;
         LayoutState st;
         if (!cfg.Layouts.TryGetValue(kb.Id, out st)) { st = new LayoutState(); cfg.Layouts[kb.Id] = st; }
-        st.X = Left; st.Y = Top; st.W = Width; st.H = Height; st.Dpi = sysDpi; st.ExtraRows = kb.ExtraRows; st.Bar = BarOn;
+        st.X = Left; st.Y = Top; st.W = Width; st.H = Height; st.Dpi = winDpi; st.ExtraRows = kb.ExtraRows; st.Bar = BarOn;
         Size def = LayoutDefaultSize(kb);
         st.Scale = Math.Max(50, Math.Min(200, (int)Math.Round(100.0 * Width / def.Width)));
         cfg.Save();
@@ -2085,7 +2433,7 @@ class NumPadForm : Form
     {
         if (k.H > 1) return 2;
         string t = k.Btn == null ? "" : k.Btn.Text;
-        return t.Length <= 1 ? 0 : 1;
+        return t.Length <= 1 ? 0 : k.W < 1.2f ? 3 : 1;   // тесните с надпис (Home, PgUp, AltGr) не смаляват Shift и Enter
     }
 
     // дълъг надпис с интервал: на един или на два реда - което дава по-едър шрифт
@@ -2122,7 +2470,8 @@ class NumPadForm : Form
         {
             Font f = GetFont(px);
             Size sz = TextRenderer.MeasureText(text, f, new Size(int.MaxValue, int.MaxValue), TextFormatFlags.NoPadding);
-            float ratio = Math.Min(0.84f * b.Width / Math.Max(1, sz.Width), 0.84f * b.Height / Math.Max(1, sz.Height));
+            float ratio = Math.Min(Math.Min(0.84f * b.Width, b.Width - 9) / Math.Max(1, sz.Width),   // 9 = вътрешните полета на бутона
+                                    0.84f * b.Height / Math.Max(1, sz.Height));
             if (ratio >= 1f) break;
             px = Math.Max(5f, px * ratio);
         }
@@ -2132,8 +2481,8 @@ class NumPadForm : Form
     Font GetFont(float px, FontStyle style = FontStyle.Bold)
     {
         // WinForms превръща шрифта в точки при 96 DPI, а прозорецът рисува при реалния DPI -
-        // затова пикселите се превръщат в точки спрямо реалния DPI на прозореца
-        float pt = px * 72f / (96f * dpiScale);
+        // затова пикселите се превръщат в точки спрямо DPI на основния екран (с него рисува GDI, и на другите екрани)
+        float pt = px * 72f / (96f * sysScale);
         int key = (int)Math.Round(pt * 4) * 2 + (style == FontStyle.Bold ? 1 : 0);
         Font f;
         if (!fontCache.TryGetValue(key, out f))
@@ -2146,45 +2495,62 @@ class NumPadForm : Form
 
     // ---------- Надписи и цветове на клавишите ----------
 
-    IntPtr QwertyHkl { get { return cfg.QwertyLang == "en" ? KeyLayouts.En : KeyLayouts.Bg; } }
+    IntPtr QwertyHkl { get { return KeyLayouts.For(cfg.QwertyLang); } }
 
     void RefreshKeyFaces()
     {
         if (kb == null) return;
         bool caps = KeyLayouts.CapsOn;
         bool shift = (stickyMods & Mods.Shift) != 0;
+        bool altgr = AltGrOn(stickyMods);
         foreach (KeyDef k in kb.Keys)
         {
             Button b = k.Btn;
             if (b == null) continue;
             string text = k.Shown ?? k.Caption;
-            Color back = k.Style == 1 ? Color.FromArgb(0, 102, 204)
-                       : k.Style == 2 ? Color.FromArgb(48, 48, 48)
-                       : k.Style == 3 ? Color.FromArgb(40, 58, 76)     // бутон по избор
-                       : Color.FromArgb(62, 62, 62);
+            Color back = k.Style == 1 ? theme.Enter
+                       : k.Style == 2 ? theme.KeyAlt
+                       : k.Style == 3 ? theme.Custom     // бутон по избор
+                       : theme.Key;
+            Color fore = k.Style == 1 ? theme.EnterFore : theme.Fore;
+            bool on = false;
             switch (k.Kind)
             {
                 case KeyKind.Char:
-                    text = KeyLayouts.CharFor(k.Vk, shift, caps, QwertyHkl) ?? "";
+                    bool isDead;
+                    text = KeyLayouts.CharFor(k.Vk, shift, caps, altgr, QwertyHkl, out isDead) ?? "";
+                    on = dead == k;   // ударението чака буква
                     break;
                 case KeyKind.Mod:
-                    if ((stickyMods & k.Mod) != 0) back = Color.FromArgb(0, 120, 215);
+                    on = (stickyMods & k.Mod) != 0;
                     break;
                 case KeyKind.Caps:
-                    if (caps) back = Color.FromArgb(0, 120, 215);
+                    on = caps;
                     break;
                 case KeyKind.Lang:
-                    text = cfg.QwertyLang == "en" ? "EN" : "БГ";
+                    text = Langs.Get(cfg.QwertyLang).Badge;
                     break;
             }
             if (b.Text != text) b.Text = text;
+            if (on) { back = theme.Accent; fore = theme.AccentFore; }
             b.BackColor = back;
-            b.FlatAppearance.MouseOverBackColor = ControlPaint.Light(back, 0.25f);
-            b.FlatAppearance.MouseDownBackColor = ControlPaint.Light(back, 0.6f);
+            b.ForeColor = fore;
+            b.FlatAppearance.BorderSize = theme.Border ? 1 : 0;
+            b.FlatAppearance.BorderColor = theme.Fore;
+            b.FlatAppearance.MouseOverBackColor = Theme.Shade(back, 0.13f);
+            b.FlatAppearance.MouseDownBackColor = Theme.Shade(back, 0.3f);
         }
     }
 
     // ---------- Натискане, залепващи модификатори, автоматично повторение ----------
+
+    // AltGr или Ctrl+Alt (както при истинската клавиатура)
+    static bool AltGrOn(int mods)
+    { return (mods & Mods.AltGr) != 0 || (mods & (Mods.Ctrl | Mods.Alt | Mods.Win)) == (Mods.Ctrl | Mods.Alt); }
+
+    KeyDef dead;              // натиснатото ударение, което чака буква
+    bool deadShift, deadAlt;
+    string deadText;
 
     void PressKey(KeyDef k)
     {
@@ -2197,12 +2563,8 @@ class NumPadForm : Form
                 LayoutKeys();
                 return;
             case KeyKind.Lang:
-                cfg.QwertyLang = cfg.QwertyLang == "en" ? "bg" : "en";
-                cfg.Save();
-                ResetWord();
-                if (BarOn) Predictor.Preload(PredLang);
-                RefreshKeyFaces();
-                LayoutKeys();
+                // след края на щракването: клавишите може да се създадат наново
+                BeginInvoke((MethodInvoker)NextLang);
                 return;
             case KeyKind.Caps:
                 Sender.Combo(0, VK.CAPITAL);
@@ -2215,7 +2577,7 @@ class NumPadForm : Form
         heldKey = k;
         heldConsumed = true;
         Fire(k);
-        if (k.Repeat)
+        if (k.Repeat && dead == null)
         {
             repeatTimer.Interval = 450;
             repeatTimer.Start();
@@ -2256,6 +2618,15 @@ class NumPadForm : Form
         int mods = stickyMods;
         bool combo = (mods & (Mods.Ctrl | Mods.Alt | Mods.Win)) != 0;
         string typed = null;   // буквата/знакът, въведен от клавиша (за предвиждането)
+        if (dead != null && !(k.Kind == KeyKind.Char && (!combo || AltGrOn(mods))))
+        {
+            // чакащо ударение, а не идва буква: интервал -> самият знак, Backspace -> отказ
+            string mark = deadText;
+            dead = null;
+            RefreshKeyFaces();
+            if (k.Kind == KeyKind.Key && !combo && k.Vk == VK.BACK) return;
+            if (k.Kind == KeyKind.Key && !combo && k.Vk == VK.SPACE) { Sender.Text(mark, QwertyHkl); ResetWord(); return; }
+        }
         switch (k.Kind)
         {
             case KeyKind.Key:
@@ -2275,9 +2646,24 @@ class NumPadForm : Form
                 }
             case KeyKind.Char:
                 {
-                    string s = combo ? null
-                             : KeyLayouts.CharFor(k.Vk, (mods & Mods.Shift) != 0, KeyLayouts.CapsOn, QwertyHkl);
-                    if (s != null) { Sender.Text(s, QwertyHkl); typed = s; }
+                    bool altgr = AltGrOn(mods), shift = (mods & Mods.Shift) != 0, isDead = false;
+                    string s = combo && !altgr ? null
+                             : KeyLayouts.CharFor(k.Vk, shift, KeyLayouts.CapsOn, altgr, QwertyHkl, out isDead);
+                    if (cfg.QwertyLang == "en") isDead = false;   // US-International: апострофът и кавичките се пишат веднага
+                    if (s == null && (mods & Mods.AltGr) != 0) return;   // с AltGr този клавиш няма знак
+                    if (dead != null)
+                    {
+                        s = KeyLayouts.Compose(dead.Vk, deadShift, deadAlt, k.Vk, shift, KeyLayouts.CapsOn, altgr, QwertyHkl) ?? deadText + s;
+                        dead = null;
+                        RefreshKeyFaces();
+                    }
+                    else if (isDead)
+                    {
+                        dead = k; deadShift = shift; deadAlt = altgr; deadText = s;
+                        RefreshKeyFaces();
+                        return;
+                    }
+                    if (s != null) { Sender.Text(s, QwertyHkl); typed = s; combo = false; }
                     else Sender.Combo(mods, k.Vk);   // Ctrl+C, Alt+F и т.н. - по физическия клавиш
                     break;
                 }
@@ -2301,7 +2687,7 @@ class NumPadForm : Form
         IntPtr old = EnterDpi(DPI_AWARENESS_CONTEXT_SYSTEM_AWARE);
         try
         {
-            settingsForm = new SettingsForm(this, dpiScale);
+            settingsForm = new SettingsForm(this, sysScale);
             settingsForm.FormClosed += delegate { settingsForm = null; };
             settingsForm.Show();
             CenterOnMyScreen(settingsForm);
@@ -2328,7 +2714,7 @@ class NumPadForm : Form
         IntPtr old = EnterSystemDpi();
         try
         {
-            customForm = new CustomForm(this, dpiScale);
+            customForm = new CustomForm(this, sysScale);
             customForm.FormClosed += delegate { customForm = null; };
             customForm.Show();
             CenterOnMyScreen(customForm);
@@ -2350,7 +2736,7 @@ class NumPadForm : Form
         OnKeypad(delegate
         {
             if (kb == null) return;
-            IntPtr old = EnterSystemDpi();
+            IntPtr old = EnterKeypadDpi();
             try
             {
                 RememberBounds();          // текущият размер - с досегашния брой редове
@@ -2384,7 +2770,7 @@ class NumPadForm : Form
             applyingBounds = false;
             LayoutState st;
             if (!cfg.Layouts.TryGetValue(kb.Id, out st)) { st = new LayoutState(); cfg.Layouts[kb.Id] = st; }
-            st.X = Left; st.Y = Top; st.W = Width; st.H = Height; st.Dpi = sysDpi; st.Scale = pct; st.ExtraRows = kb.ExtraRows; st.Bar = BarOn;
+            st.X = Left; st.Y = Top; st.W = Width; st.H = Height; st.Dpi = winDpi; st.Scale = pct; st.ExtraRows = kb.ExtraRows; st.Bar = BarOn;
             cfg.Save();
         });
     }
@@ -2417,7 +2803,11 @@ class NumPadForm : Form
         cfg.Lang = App.DefaultLang; L.Lang = cfg.Lang;
         cfg.TopMost = true;
         cfg.Opacity = 100;
-        cfg.QwertyLang = "bg";
+        cfg.Langs = Langs.Defaults();
+        cfg.QwertyLang = cfg.Langs[0];
+        cfg.Rude = false; Predictor.AllowRude = false;
+        cfg.AutoShow = false;
+        cfg.Theme = "dark";
         cfg.Predict = true;
         cfg.Learn = true;
         cfg.ShowCustom = true;
@@ -2425,6 +2815,7 @@ class NumPadForm : Form
         {
             TopMost = true;
             Opacity = 1.0;
+            ApplyTheme();
             kb = null;
             SetKeyboard("qwerty", false, true);
         });
@@ -2505,14 +2896,13 @@ class NumPadForm : Form
     bool BarFor(KeyboardDef k) { return cfg != null && cfg.Predict && k != null && k.Id == "qwerty"; }
     bool BarOn { get { return BarFor(kb); } }
     int BarPx(KeyboardDef k) { return BarFor(k) ? Px(BarH) : 0; }
-    string PredLang { get { return cfg.QwertyLang == "en" ? "en" : "bg"; } }
+    string PredLang { get { return cfg.QwertyLang; } }
 
     void BuildSuggestBar()
     {
         suggestBar = new Panel();
         suggestBar.Dock = DockStyle.Top;
         suggestBar.Height = Px(BarH);
-        suggestBar.BackColor = Color.FromArgb(24, 24, 24);
         suggestBar.Visible = false;
         for (int i = 0; i < suggBtn.Length; i++)
         {
@@ -2520,10 +2910,6 @@ class NumPadForm : Form
             NoFocusButton b = new NoFocusButton();
             b.FlatStyle = FlatStyle.Flat;
             b.FlatAppearance.BorderSize = 0;
-            b.BackColor = Color.FromArgb(44, 44, 44);
-            b.FlatAppearance.MouseOverBackColor = Color.FromArgb(0, 102, 204);
-            b.FlatAppearance.MouseDownBackColor = Color.FromArgb(0, 120, 215);
-            b.ForeColor = Color.White;
             b.Padding = Padding.Empty;
             b.AutoEllipsis = true;
             b.Click += delegate { AcceptSuggestion(idx); };
@@ -2657,7 +3043,48 @@ class NumPadForm : Form
             if (down && !mouseWasDown && !CursorOverOwnWindow()) ResetWord();
             else if (GetForegroundWindow() != wordWindow) ResetWord();
         }
+        if (cfg.AutoShow && !Visible && !exiting && mouseWasDown && !down && !CursorOverOwnWindow()) LookForTextField();
         mouseWasDown = down;
+    }
+
+    bool looking;
+
+    // щракнато е в поле за писане -> клавиатурата се показва (само с включена настройка)
+    void LookForTextField()
+    {
+        if (looking) return;
+        looking = true;
+        ThreadPool.QueueUserWorkItem(delegate
+        {
+            bool found = false;
+            Rectangle where = Rectangle.Empty;
+            IntPtr old = EnterKeypadDpi();
+            try
+            {
+                POINT p;
+                if (GetCursorPos(out p))
+                {
+                    Thread.Sleep(180);   // програмата да премести фокуса
+                    found = TextFocus.At(new Point(p.X, p.Y), out where);
+                }
+            }
+            catch { }
+            finally { LeaveDpi(old); looking = false; }
+            if (found) try { BeginInvoke((MethodInvoker)delegate { if (!Visible && !exiting) { ShowKeypad(); StepAside(where); } }); } catch { }
+        });
+    }
+
+    // да не закрива полето: под него или над него, ако има място
+    void StepAside(Rectangle field)
+    {
+        if (field.IsEmpty || !Bounds.IntersectsWith(field)) return;
+        Rectangle wa = Mon.Work(Bounds);
+        int gap = Px(8);
+        int y = field.Bottom + gap + Height <= wa.Bottom ? field.Bottom + gap
+              : field.Top - gap - Height >= wa.Top ? field.Top - gap - Height : Top;
+        applyingBounds = true;
+        Top = y;
+        applyingBounds = false;
     }
 
     static bool CursorOverOwnWindow()
@@ -2761,7 +3188,7 @@ class NumPadForm : Form
 
     void BuildPanel()
     {
-        float S = dpiScale > 0 ? dpiScale : 1f;
+        float S = sysScale > 0 ? sysScale : 1f;
         Func<int, int> P = delegate (int v) { return (int)Math.Round(v * S); };
         int W = P(250);
         int M = P(10);
@@ -2982,6 +3409,7 @@ class NumPadForm : Form
             Predictor.Save();
             tray.Visible = false;
             tray.Dispose();
+            KeyLayouts.UnloadAll();
             if (settingsForm != null && !settingsForm.IsDisposed) settingsForm.Close();
             if (customForm != null && !customForm.IsDisposed) customForm.Close();
             Close();
@@ -3043,7 +3471,7 @@ class SettingsForm : Form
         loading = true;
         Controls.Clear();
         Text = L.T("setTitle");
-        const int M = 14, W = 340;
+        const int M = 14, W = 340, R = W;   // R = начало на дясната колона
         int y = M;
         Settings cfg = owner.Config;
 
@@ -3120,17 +3548,72 @@ class SettingsForm : Form
         Controls.Add(auto);
         y += 26;
 
+        CheckBox autoShow = new CheckBox();
+        autoShow.Text = L.T("setAutoShow");
+        autoShow.AutoSize = true;
+        autoShow.Location = new Point(M, y);
+        autoShow.Checked = cfg.AutoShow;
+        autoShow.CheckedChanged += delegate { if (!loading) owner.UiSetAutoShow(autoShow.Checked); };
+        Controls.Add(autoShow);
+        y += 32;
+
+        AddLabel(L.T("setTheme"), M, y + 3);
+        ComboBox themes = new ComboBox();
+        themes.DropDownStyle = ComboBoxStyle.DropDownList;
+        foreach (string id in Theme.Ids) themes.Items.Add(L.T("th." + id));
+        themes.SelectedIndex = Math.Max(0, Array.IndexOf(Theme.Ids, cfg.Theme));
+        themes.Bounds = new Rectangle(M + 150, y, W - 2 * M - 150, 24);
+        themes.SelectedIndexChanged += delegate { if (!loading) owner.UiSetTheme(Theme.Ids[themes.SelectedIndex]); };
+        Controls.Add(themes);
+        y += 34;
+
+        int leftY = y;
+        y = M;
+
+        // дясна колона: езици и предвиждане
+        AddLabel(L.T("setLangs"), R + M, y);
+        y += 22;
+        CheckedListBox langs = new CheckedListBox();
+        langs.CheckOnClick = true;
+        langs.IntegralHeight = false;
+        langs.Bounds = new Rectangle(R + M, y, W - 2 * M, 186);
+        List<LangDef> order = new List<LangDef>(Langs.All);
+        order.Sort(delegate (LangDef a, LangDef b)
+        {
+            int ca = cfg.Langs.Contains(a.Id) ? 0 : 1, cb = cfg.Langs.Contains(b.Id) ? 0 : 1;   // избраните са отгоре
+            return ca != cb ? ca - cb : string.Compare(L.Lang == "en" ? a.En : a.Bg, L.Lang == "en" ? b.En : b.Bg, StringComparison.CurrentCulture);
+        });
+        foreach (LangDef d in order)
+        {
+            string name = L.Lang == "en" ? d.En : d.Bg;
+            langs.Items.Add(name == d.Native ? name : name + "  –  " + d.Native, cfg.Langs.Contains(d.Id));
+        }
+        langs.ItemCheck += delegate (object s, ItemCheckEventArgs e)
+        {
+            if (loading) return;
+            List<string> now = new List<string>(cfg.Langs);
+            string id = order[e.Index].Id;
+            if (e.NewValue == CheckState.Checked) { if (!now.Contains(id)) now.Add(id); }
+            else if (now.Count > 1) now.Remove(id);
+            else { e.NewValue = CheckState.Checked; return; }   // поне един език остава
+            owner.UiSetLangs(now);
+        };
+        Controls.Add(langs);
+        y += 198;
+
         // предвиждане на текст (2.4.0)
         CheckBox learn = new CheckBox();
         Button forget = new Button();
+        CheckBox rude = new CheckBox();
         CheckBox pred = new CheckBox();
         pred.Text = L.T("setPredict");
         pred.AutoSize = true;
-        pred.Location = new Point(M, y);
+        pred.Location = new Point(R + M, y);
         pred.Checked = cfg.Predict;
         pred.CheckedChanged += delegate
         {
             learn.Enabled = pred.Checked;
+            rude.Enabled = pred.Checked;
             if (!loading) owner.UiSetPredict(pred.Checked);
         };
         Controls.Add(pred);
@@ -3138,15 +3621,24 @@ class SettingsForm : Form
 
         learn.Text = L.T("setLearn");
         learn.AutoSize = true;
-        learn.Location = new Point(M + 18, y);
+        learn.Location = new Point(R + M + 18, y);
         learn.Checked = cfg.Learn;
         learn.Enabled = cfg.Predict;
         learn.CheckedChanged += delegate { if (!loading) owner.UiSetLearn(learn.Checked); };
         Controls.Add(learn);
         y += 26;
 
+        rude.Text = L.T("setRude");
+        rude.AutoSize = true;
+        rude.Location = new Point(R + M + 18, y);
+        rude.Checked = cfg.Rude;
+        rude.Enabled = cfg.Predict;
+        rude.CheckedChanged += delegate { if (!loading) owner.UiSetRude(rude.Checked); };
+        Controls.Add(rude);
+        y += 28;
+
         forget.Text = L.T("setForget");
-        forget.Bounds = new Rectangle(M + 18, y, 200, 26);
+        forget.Bounds = new Rectangle(R + M + 18, y, 200, 26);
         forget.Click += delegate
         {
             if (MessageBox.Show(this, L.T("setForgetAsk"), "NumPad", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
@@ -3167,7 +3659,7 @@ class SettingsForm : Form
         LinkLabel dictSrc = new LinkLabel();
         dictSrc.Text = srcText;
         dictSrc.AutoSize = false;
-        dictSrc.Bounds = new Rectangle(M, y, W - 2 * M, 32);
+        dictSrc.Bounds = new Rectangle(R + M, y, W - 2 * M, 48);
         dictSrc.ForeColor = SystemColors.GrayText;
         dictSrc.Links.Clear();
         int from = 0;
@@ -3180,7 +3672,8 @@ class SettingsForm : Form
         }
         dictSrc.LinkClicked += delegate (object s, LinkLabelLinkClickedEventArgs e) { App.OpenUrl((string)e.Link.LinkData); };
         Controls.Add(dictSrc);
-        y += 40;
+        int rightY = y + 56;
+        y = leftY;
 
         AddLabel(L.T("setLang"), M, y + 3);
         ComboBox lang = new ComboBox();
@@ -3214,16 +3707,16 @@ class SettingsForm : Form
         Controls.Add(showCustom);
         y += 32;
 
+        y = Math.Max(y, rightY) + 4;
         Button check = new Button();
         check.Text = L.T("upCheck") + "  (" + App.Version + ")";
         check.Bounds = new Rectangle(M, y, W - 2 * M, 28);
         check.Click += delegate { CheckForUpdate(check); };
         Controls.Add(check);
-        y += 34;
 
         Button reset = new Button();
         reset.Text = L.T("setReset");
-        reset.Bounds = new Rectangle(M, y, 200, 28);
+        reset.Bounds = new Rectangle(R + M, y, 204, 28);
         reset.Click += delegate
         {
             if (MessageBox.Show(this, L.T("setResetAsk"), "NumPad", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
@@ -3241,7 +3734,7 @@ class SettingsForm : Form
 
         Button close = new Button();
         close.Text = L.T("setClose");
-        close.Bounds = new Rectangle(W - M - 90, y, 90, 28);
+        close.Bounds = new Rectangle(R + W - M - 90, y, 90, 28);
         close.Click += delegate { Close(); };
         Controls.Add(close);
         CancelButton = close;
@@ -3255,7 +3748,7 @@ class SettingsForm : Form
             c.Location = new Point(P(r.X), P(r.Y));
             if (!autoText) c.Size = new Size(P(r.Width), P(r.Height));
         }
-        ClientSize = new Size(P(W), P(y));
+        ClientSize = new Size(P(R + W), P(y));
         loading = false;
     }
 
