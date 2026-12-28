@@ -1,4 +1,4 @@
-// Проба на прозореца на 2.6.0 върху отделен, скрит работен плот: не пипа мишката и не пише в чужди прозорци.
+// Проба на прозореца върху отделен, скрит работен плот: не пипа мишката и не пише в чужди прозорци.
 // Компилира се заедно с програмата (tests\proba.ps1). Аргументи: <папка за снимките>
 using System;
 using System.Collections.Generic;
@@ -11,7 +11,7 @@ using System.Text;
 using System.Threading;
 using System.Windows.Forms;
 
-static class Proba
+static partial class Proba
 {
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
     struct STARTUPINFO { public int cb; public string r, desktop, title; public int x, y, xs, ys, xc, yc, fill, flags; public short show, cb2; public IntPtr r2, i, o, e; }
@@ -72,6 +72,7 @@ static class Proba
     static void Run()
     {
         Application.EnableVisualStyles();
+        SetKeyboardState(new byte[256]);   // включен Caps Lock да не променя пробата
         cfg = new Settings();
         cfg.Langs = new List<string> { "bg", "en", "de", "es", "fr", "cs", "pl", "hu", "tr", "el", "ro" };
         cfg.QwertyLang = "bg"; cfg.Lang = "bg"; cfg.DefaultsVer = 2;
@@ -183,7 +184,7 @@ static class Proba
         if (a.Length > 1)
         {
             bool had = Directory.Exists(App.DataDir);
-            try { if (had) throw new Exception("there are user settings on this computer - not touching them: " + App.DataDir); Run(); }
+            try { if (had) throw new Exception("there are user settings on this computer - not touching them: " + App.DataDir); string part = Environment.GetEnvironmentVariable("NUMPAD_PROBA"); if (part == "snimki") Snimki(); else { Run(); if (part != "windows") Layouts(); Windows21(); } }
             catch (Exception e) { fail++; log.AppendLine("FAIL  " + (e.InnerException ?? e)); }
             KeyLayouts.UnloadAll();
             if (!had && Directory.Exists(App.DataDir)) Directory.Delete(App.DataDir, true);   // създадена от тази проба
@@ -195,7 +196,7 @@ static class Proba
         STARTUPINFO si = new STARTUPINFO(); si.cb = Marshal.SizeOf(typeof(STARTUPINFO)); si.desktop = "NumPadProba";
         PROCESS_INFORMATION pi;
         if (!CreateProcess(null, new StringBuilder("\"" + Application.ExecutablePath + "\" \"" + outDir + "\" run"), IntPtr.Zero, IntPtr.Zero, false, 0, IntPtr.Zero, null, ref si, out pi)) return 99;
-        if (WaitForSingleObject(pi.p, 60000) != 0) { TerminateProcess(pi.p, 98); return 98; }
+        if (WaitForSingleObject(pi.p, 600000) != 0) { TerminateProcess(pi.p, 98); return 98; }
         CloseDesktop(d);
         return 0;
     }

@@ -1,4 +1,4 @@
-// NumPad 2.6.0 - тихо автоматично обновяване и системната част на инсталирането.
+// NumPad 2.7.0 - тихо автоматично обновяване и системната част на инсталирането.
 //
 // В Program Files\MaxaSoft\NumPad има два файла от една и съща версия:
 //   NumPad.exe        - клавиатурата (uiAccess: пише и в програми, пуснати като администратор)
@@ -269,7 +269,7 @@ static class Updater
 
         string setup = Download(e);
         if (setup == null) return;
-        if (!Signature.IsOurs(setup)) { Log(e.Version + ": not signed by Maxa Soft - not installed"); File.Delete(setup); return; }
+        if (!Signature.IsOurs(setup)) { Log(e.Version + ": not signed by MaxaSoft - not installed"); File.Delete(setup); return; }
         Log(e.Version + " downloaded and checked");
 
         // клавиатурата се ползва -> изчаква да бъде скрита
@@ -396,6 +396,7 @@ static class SystemInstall
             k.SetValue("DisplayIcon", App.InstalledExe + ",0");
             k.SetValue("InstallLocation", App.InstallDir);
             k.SetValue("UninstallString", "\"" + setup + "\" --uninstall");
+            k.SetValue("QuietUninstallString", "\"" + setup + "\" --uninstall --quiet");
             k.SetValue("URLInfoAbout", "https://maxasoft.app");
             k.SetValue("NoModify", 1, RegistryValueKind.DWord);
             k.SetValue("NoRepair", 1, RegistryValueKind.DWord);
@@ -410,7 +411,7 @@ static class SystemInstall
         string xml =
             "<?xml version=\"1.0\" encoding=\"UTF-16\"?>" +
             "<Task version=\"1.2\" xmlns=\"http://schemas.microsoft.com/windows/2004/02/mit/task\">" +
-            "<RegistrationInfo><Author>Maxa Soft</Author><Description>NumPad: quiet automatic update (once a day, maxasoft.app)</Description></RegistrationInfo>" +
+            "<RegistrationInfo><Author>MaxaSoft</Author><Description>NumPad: quiet automatic update (once a day, maxasoft.app)</Description></RegistrationInfo>" +
             "<Triggers><LogonTrigger><Enabled>true</Enabled><Delay>PT2M</Delay></LogonTrigger>" +
             "<CalendarTrigger><StartBoundary>2026-01-01T12:00:00</StartBoundary><Enabled>true</Enabled><RandomDelay>PT2H</RandomDelay>" +
             "<ScheduleByDay><DaysInterval>1</DaysInterval></ScheduleByDay></CalendarTrigger></Triggers>" +
@@ -427,6 +428,12 @@ static class SystemInstall
                                          "D:(A;;FA;;;BA)(A;;FA;;;SY)(A;;GRGX;;;AU)");
     }
 
+    public static string CleanCommand(string dir)
+    {
+        return "/d /c \"for /l %i in (1,1,300) do @(ping 127.0.0.1 -n 3 >nul & rmdir /s /q \"" + dir + "\" 2>nul & " +
+               "if not exist \"" + dir + "\" (rmdir \"" + Path.GetDirectoryName(dir) + "\" 2>nul & exit))\"";
+    }
+
     public static int Uninstall()
     {
         Installer.StopOtherInstances();
@@ -434,16 +441,15 @@ static class SystemInstall
         {
             dynamic svc = Activator.CreateInstance(Type.GetTypeFromProgID("Schedule.Service"));
             svc.Connect();
+            try { svc.GetFolder("\\").GetTask(Updater.TaskName).Stop(0); } catch { }   // ако точно сега обновява
             svc.GetFolder("\\").DeleteTask(Updater.TaskName, 0);
         }
         catch { }
         try { Registry.LocalMachine.DeleteSubKeyTree(App.UninstallKey, false); } catch { }
-        // папката се трие 2 секунди след като тази програма приключи
+        // деинсталаторът работи от същата папка, затова тя се трие отвън, щом той приключи (опитва до 10 минути)
         try
         {
-            ProcessStartInfo psi = new ProcessStartInfo("cmd.exe",
-                "/c ping 127.0.0.1 -n 3 >nul & rmdir /s /q \"" + App.InstallDir + "\"" +
-                " & rmdir \"" + Path.GetDirectoryName(App.InstallDir) + "\" 2>nul");
+            ProcessStartInfo psi = new ProcessStartInfo("cmd.exe", CleanCommand(App.InstallDir));
             psi.CreateNoWindow = true;
             psi.UseShellExecute = false;
             psi.WorkingDirectory = Environment.SystemDirectory;

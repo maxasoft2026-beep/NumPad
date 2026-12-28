@@ -1,4 +1,4 @@
-NumPad 2.6.0 - речници за предвиждане на текст (words/words_<език>.gz, 32 списъка за 30 езика)
+NumPad 2.7.0 - речници за предвиждане на текст (words/words_<език>.gz, 32 списъка за 30 езика)
 
 1) FrequencyWords - Hermit Dave (https://github.com/hermitdave/FrequencyWords)
    Списъци <език>_50k (2018, по субтитри от OpenSubtitles) за всички езици.
